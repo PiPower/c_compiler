@@ -1135,9 +1135,14 @@ void SemanticAnalyzer::WriteCodeToFile(const char *filename)
     close(fd);
 }
 
+void SemanticAnalyzer::WriteCodeToFile(int fd)
+{
+    codeGen.WriteToFile(fd);
+}
+
 void SemanticAnalyzer::HandleNotZeroComparison(const ExprRet &cond, int64_t bodyLabel, int64_t exitLabel)
 {
-        if(cond.id == EXPR_ID_CONST)
+    if(cond.id == EXPR_ID_CONST)
     {
         Typed::Number num = {};
         num.type = cond.num.type;

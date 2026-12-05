@@ -17,6 +17,8 @@ struct CompilationOpts
     //flags
     uint8_t trigraphs_refrenced : 1;
     uint8_t trigraphs_enabled : 1;
+    uint8_t compile_assembly : 1;
+    uint8_t compile_llvm : 1;
 };
 
 

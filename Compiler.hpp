@@ -3,13 +3,12 @@
 #include "utils/FileManager.hpp"
 #include "frontend/SemanticAnalysis.hpp"
 
-#define CONCAT(x, y, z) x ## y ## z
 struct Compiler
 {
     Compiler(int argc, char* argv[]);
     void Compile();
     void ConstructPathFile();
-
+    std::string GetLlvmFilename(size_t fileIdx);
     int argc;
     char** argv;
     CompilationOpts opts;

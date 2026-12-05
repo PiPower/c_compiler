@@ -5,7 +5,12 @@
 #include <sys/wait.h>
 #include <assert.h>
 #include <algorithm>
+#include "backend/Module.hpp"
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <sys/mman.h>
 #define EXIT_ON_NONZERO(expr, msg) if(expr < 0){printf(msg); exit(-1);}
+using namespace std;
 
 Compiler::Compiler(int argc, char *argv[])
 :
@@ -83,17 +88,42 @@ void Compiler::Compile()
         }
         analyzer.EmitUninitializedGlobals();
         
-        char* buff = (char*)alloca(opts.filenameLens[i] + 2);
-        memcpy(buff, opts.filenames[i], opts.filenameLens[i]);
-        size_t j;
-        for(j = opts.filenameLens[i] - 1; j > 0; j--)
+
+
+        int fileFlags = O_CREAT | O_RDWR | O_TRUNC;
+        string llvmFileName = GetLlvmFilename(i);
+        if(opts.compile_llvm == 0 )
         {
-            if(buff[j] == '.'){break;}
+            fileFlags |= O_TMPFILE ;
+            std::size_t dirDelim = llvmFileName.find_last_of('/');
+            if(dirDelim == std::string::npos)
+            {
+                llvmFileName = "./";
+            }
+            else
+            {
+                llvmFileName = llvmFileName.substr(0, dirDelim);
+                if (llvmFileName.empty()) llvmFileName = "/";
+            }
         }
-        buff[j + 1] = 'l';
-        buff[j + 2] = 'l';
-        buff[j + 3] = '\0';
-        analyzer.WriteCodeToFile(buff);
+        int fd = open(llvmFileName.data(), fileFlags, S_IRUSR | S_IWUSR |  S_IRGRP | S_IWGRP |  S_IROTH | S_IWOTH); 
+        analyzer.WriteCodeToFile(fd);
+
+        struct stat st;
+        if (fstat(fd, &st) == -1)
+        {
+            perror("fstat");
+            close(fd);
+            return;
+        }
+
+        void* llvmIr = mmap(nullptr, (size_t)st.st_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+        std::string_view irView((const char*)llvmIr, st.st_size);
+       
+        Module module = loadModule(irView);
+
+        close(fd);
+        munmap(llvmIr, (size_t)st.st_size);
     }
 }
 
@@ -175,4 +205,19 @@ void Compiler::ConstructPathFile()
     waitpid(ret, &wstatus, 0);
 
     close(fd[0]);
+}
+
+std::string Compiler::GetLlvmFilename(size_t fileIdx)
+{
+    std::string llvmFileName(opts.filenameLens[fileIdx] + 2, '0');
+    memcpy(llvmFileName.data(), opts.filenames[fileIdx], opts.filenameLens[fileIdx]);
+    size_t j;
+    for(j = opts.filenameLens[fileIdx] - 1; j > 0; j--)
+    {
+        if(llvmFileName[j] == '.'){break;}
+    }
+    llvmFileName[j + 1] = 'l';
+    llvmFileName[j + 2] = 'l';
+    llvmFileName[j + 3] = '\0';
+    return llvmFileName;
 }

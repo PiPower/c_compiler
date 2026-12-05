@@ -24,15 +24,12 @@ static bool isCFilePath(const char* arg, size_t* len)
 
 CompilationOpts::CompilationOpts()
 :
-longestPath(0)
+longestPath(0), trigraphs_refrenced(0), trigraphs_enabled(1), compile_assembly(0), compile_llvm(0)
 {
 }
 
 void CompilationOpts::ParseArgs(int argc, const char **argv)
 {
-    trigraphs_refrenced = 0;
-    trigraphs_enabled = 1;
-
     for(int i = 1; i < argc; i++)
     {
         const char* arg = argv[i];
@@ -46,6 +43,14 @@ void CompilationOpts::ParseArgs(int argc, const char **argv)
         {
             trigraphs_refrenced = 1;
             trigraphs_enabled = 1;
+        }
+        else if(CheckBinaryFlag(arg, "-emit-llvm"))
+        {
+            compile_llvm = 1;
+        }
+        else if(CheckBinaryFlag(arg, "-emit-asm"))
+        {
+            compile_assembly = 1;
         }
         else if(CheckBinaryFlag(arg, "-fno-trigraphs"))
         {
