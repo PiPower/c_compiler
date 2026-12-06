@@ -1,5 +1,5 @@
 #pragma once
-#include "Llvm.hpp"
+#include "LlvmIR.hpp"
 #include "unordered_map"
 
 using TokenSpec = std::variant<IR::Keyword>;
@@ -19,6 +19,7 @@ public:
     TokenIr GetNextToken();
     TokenIr PeekNextToken();
     TokenIr KeywordToken();
+    bool ConsumeToken(IR::TokenKind kind);
     bool IsAlpha(const char &c);
     bool IsHorizontalWhiteSpace(char C);
     bool IsVerticalWhiteSpace(char C);

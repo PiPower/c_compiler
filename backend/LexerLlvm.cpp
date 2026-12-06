@@ -291,6 +291,16 @@ TokenIr LexerLlvm::KeywordToken()
     return token;
 }
 
+bool LexerLlvm::ConsumeToken(IR::TokenKind kind)
+{
+    TokenIr token = GetNextToken();
+    if(token.kind != kind)
+    {
+        return false;
+    }
+    return true;
+}
+
 bool LexerLlvm::IsAlpha(const char &c)
 {
     return ('A' <= c  && c <= 'Z') || ('a' <= c  && c <= 'z' );

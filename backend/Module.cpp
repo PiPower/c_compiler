@@ -1,5 +1,147 @@
 #include "Module.hpp"
 #include "LexerLlvm.hpp"
+#include "Llvm.hpp"
+
+static llvm::Linkage isLinkage(const TokenIr& token)
+{
+    if (token.kind != IR::TokenKind::Keyword || 
+        !std::holds_alternative<IR::Keyword>(token.spec))
+        return llvm::Linkage::Unspecified;
+
+    switch (std::get<IR::Keyword>(token.spec))
+    {
+        case IR::Keyword::Private: return llvm::Linkage::Private;
+        case IR::Keyword::Internal: return llvm::Linkage::Internal;
+        case IR::Keyword::AvailableExternally: return llvm::Linkage::AvailableExternally;
+        case IR::Keyword::Linkonce: return llvm::Linkage::LinkOnce;
+        case IR::Keyword::LinkonceOdr: return llvm::Linkage::LinkOnceODR;
+        case IR::Keyword::Weak: return llvm::Linkage::Weak;
+        case IR::Keyword::WeakOdr: return llvm::Linkage::WeakODR;
+        case IR::Keyword::Appending: return llvm::Linkage::Appending;
+        case IR::Keyword::Common: return llvm::Linkage::Common;
+        case IR::Keyword::ExternWeak: return llvm::Linkage::ExternalWeak;
+        case IR::Keyword::External: return llvm::Linkage::External;
+        default: return llvm::Linkage::Unspecified;
+    }
+}
+
+static llvm::PreemptionSpecifier isPreemptionSpecifier(const TokenIr& token)
+{
+    if (token.kind != IR::TokenKind::Keyword || !std::holds_alternative<IR::Keyword>(token.spec))
+        return llvm::PreemptionSpecifier::Unspecified;
+
+    switch (std::get<IR::Keyword>(token.spec))
+    {
+        case IR::Keyword::DsoLocal: return llvm::PreemptionSpecifier::DSOLocal;
+        case IR::Keyword::DsoPreemptable: return llvm::PreemptionSpecifier::DSOPreemptable;
+        default: return llvm::PreemptionSpecifier::Unspecified;
+    }
+}
+
+static llvm::Visibility isVisibility(const TokenIr& token)
+{
+    if (token.kind != IR::TokenKind::Keyword || !std::holds_alternative<IR::Keyword>(token.spec))
+        return llvm::Visibility::Unspecified;
+
+    switch (std::get<IR::Keyword>(token.spec))
+    {
+        case IR::Keyword::Default: return llvm::Visibility::Default;
+        case IR::Keyword::Hidden: return llvm::Visibility::Hidden;
+        case IR::Keyword::Protected: return llvm::Visibility::Protected;
+        default: return llvm::Visibility::Unspecified;
+    }
+}
+
+static llvm::DLLStorageClass isDLLStorageClass(const TokenIr& token)
+{
+    if (token.kind != IR::TokenKind::Keyword || !std::holds_alternative<IR::Keyword>(token.spec))
+        return llvm::DLLStorageClass::Unspecified;
+
+    switch (std::get<IR::Keyword>(token.spec))
+    {
+        case IR::Keyword::DLLImport: return llvm::DLLStorageClass::DLLImport;
+        case IR::Keyword::DLLExport: return llvm::DLLStorageClass::DLLExport;
+        default: return llvm::DLLStorageClass::Unspecified;
+    }
+}
+
+static llvm::CallingConvention isCallingConvention(const TokenIr& token)
+{
+    if (token.kind != IR::TokenKind::Keyword || !std::holds_alternative<IR::Keyword>(token.spec))
+        return llvm::CallingConvention::Unspecified;
+
+    switch (std::get<IR::Keyword>(token.spec))
+    {
+        case IR::Keyword::Ccc: return llvm::CallingConvention::C;
+        case IR::Keyword::Fastcc: return llvm::CallingConvention::Fast;
+        case IR::Keyword::Coldcc: return llvm::CallingConvention::Cold;
+        case IR::Keyword::Ghccc: return llvm::CallingConvention::GHC;
+        case IR::Keyword::AnyRegcc: return llvm::CallingConvention::AnyReg;
+        case IR::Keyword::PreserveMostcc: return llvm::CallingConvention::PreserveMost;
+        case IR::Keyword::PreserveAllcc: return llvm::CallingConvention::PreserveAll;
+        case IR::Keyword::PreserveNonecc: return llvm::CallingConvention::PreserveNone;
+        case IR::Keyword::CxxFastTlscc: return llvm::CallingConvention::CXXFastTLS;
+        case IR::Keyword::Tailcc: return llvm::CallingConvention::Tail;
+        case IR::Keyword::CfGuardCheckcc: return llvm::CallingConvention::CFGuardCheck;
+        case IR::Keyword::Swiftcc: return llvm::CallingConvention::Swift;
+        case IR::Keyword::SwiftTailcc: return llvm::CallingConvention::SwiftTail;
+        case IR::Keyword::X86Stdcallcc: return llvm::CallingConvention::X86StdCall;
+        case IR::Keyword::X86Fastcallcc: return llvm::CallingConvention::X86FastCall;
+        case IR::Keyword::X86Thiscallcc: return llvm::CallingConvention::X86ThisCall;
+        case IR::Keyword::X86Vectorcallcc: return llvm::CallingConvention::X86VectorCall;
+        case IR::Keyword::X86Regcallcc: return llvm::CallingConvention::X86RegCall;
+        case IR::Keyword::X86Intrcc: return llvm::CallingConvention::X86_INTR;
+        case IR::Keyword::X86_64SysVcc: return llvm::CallingConvention::X86_64SysV;
+        case IR::Keyword::Win64cc: return llvm::CallingConvention::Win64;
+        case IR::Keyword::ArmApcscc: return llvm::CallingConvention::ARMAPCS;
+        case IR::Keyword::ArmAapcscc: return llvm::CallingConvention::ARM_AAPCS;
+        case IR::Keyword::ArmAapcsVfpcc: return llvm::CallingConvention::ARM_AAPCSVFP;
+        case IR::Keyword::Aarch64VectorPcs: return llvm::CallingConvention::AArch64VectorCall;
+        case IR::Keyword::Aarch64SveVectorPcs: return llvm::CallingConvention::AArch64SVEVectorCall;
+        case IR::Keyword::Msp430Intrcc: return llvm::CallingConvention::MSP430INTR;
+        case IR::Keyword::AvrIntrcc: return llvm::CallingConvention::AVRINTR;
+        case IR::Keyword::AvrSignalcc: return llvm::CallingConvention::AVRSignal;
+        case IR::Keyword::PtxKernel: return llvm::CallingConvention::PTXKernel;
+        case IR::Keyword::PtxDevice: return llvm::CallingConvention::PTXDevice;
+        case IR::Keyword::SpirFunc: return llvm::CallingConvention::SPIRFunc;
+        case IR::Keyword::SpirKernel: return llvm::CallingConvention::SPIRKernel;
+        case IR::Keyword::IntelOclBicc: return llvm::CallingConvention::IntelOCLBICC;
+        case IR::Keyword::AmdgpuVs: return llvm::CallingConvention::AMDGPUVS;
+        case IR::Keyword::AmdgpuGs: return llvm::CallingConvention::AMDGPUGS;
+        case IR::Keyword::AmdgpuPs: return llvm::CallingConvention::AMDGPUPS;
+        case IR::Keyword::AmdgpuCs: return llvm::CallingConvention::AMDGPUCS;
+        case IR::Keyword::AmdgpuLs: return llvm::CallingConvention::AMDGPULS;
+        case IR::Keyword::AmdgpuHs: return llvm::CallingConvention::AMDGPUHS;
+        case IR::Keyword::AmdgpuEs: return llvm::CallingConvention::AMDGPUES;
+        case IR::Keyword::AmdgpuKernel: return llvm::CallingConvention::AMDGPUKernel;
+        case IR::Keyword::AmdgpuGfx: return llvm::CallingConvention::AMDGPUGfx;
+        case IR::Keyword::M68kRtdcc: return llvm::CallingConvention::M68k_INTR;
+        case IR::Keyword::RiscvVectorCc: return llvm::CallingConvention::RISCVVectorCall;
+        default:
+            return llvm::CallingConvention::Unspecified;
+    }
+}
+
+static llvm::ReturnAttribute isReturnAttribute(const TokenIr& token)
+{
+    if (token.kind != IR::TokenKind::Keyword || 
+        !std::holds_alternative<IR::Keyword>(token.spec))
+        return llvm::ReturnAttribute::Unspecified;
+
+    switch (std::get<IR::Keyword>(token.spec))
+    {
+        case IR::Keyword::SignExt: return llvm::ReturnAttribute::SignExt;
+        case IR::Keyword::ZeroExt: return llvm::ReturnAttribute::ZeroExt;
+        case IR::Keyword::InReg: return llvm::ReturnAttribute::InReg;
+        case IR::Keyword::NoAlias: return llvm::ReturnAttribute::NoAlias;
+        case IR::Keyword::NonNull: return llvm::ReturnAttribute::NonNull;
+        case IR::Keyword::NoUndef: return llvm::ReturnAttribute::NoUndef;
+        case IR::Keyword::Dereferenceable: return llvm::ReturnAttribute::Dereferenceable;
+        case IR::Keyword::DereferenceableOrNull: return llvm::ReturnAttribute::DereferenceableOrNull;
+        default:
+            return llvm::ReturnAttribute::Unspecified;
+    }
+}
 
 struct ProcessingState
 {
@@ -9,6 +151,13 @@ struct ProcessingState
 
 using ComponentLlvmExt = std::variant<std::monostate, Variable, FunctionGraph>;
 
+static FunctionGraph parseFunctionGraph(ProcessingState* ps)
+{
+    ps->lexer.ConsumeToken(IR::TokenKind::Keyword);
+    TokenIr token = ps->lexer.GetNextToken();
+    FunctionGraph graph;
+
+}
 
 static ComponentLlvmExt parseComponent(ProcessingState* ps)
 {
@@ -16,9 +165,7 @@ static ComponentLlvmExt parseComponent(ProcessingState* ps)
     if(token.kind == IR::TokenKind::Keyword && 
        std::get<0>(token.spec) == IR::Keyword::Define)
     {
-        FunctionGraph Func;
-
-        return Func;
+        return parseFunctionGraph(ps);
     }
 }
 
@@ -49,7 +196,5 @@ Module loadModule(std::string_view ir)
         std::visit(visitorLambda, std::move(componentExt));
     }
     
-
-
     return module;
 }
