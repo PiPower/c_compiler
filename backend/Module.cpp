@@ -1,23 +1,33 @@
 #include "Module.hpp"
-using ComponentLlvmExt = std::variant<std::monostate, Variable, FunctionGraph>;
+#include "LexerLlvm.hpp"
 
 struct ProcessingState
 {
-    std::string_view baseFile;
-    std::string_view curr;
+    LexerLlvm lexer;
 };
 
 
-static ComponentLlvmExt parseComponent(ProcessingState* fileState)
-{
+using ComponentLlvmExt = std::variant<std::monostate, Variable, FunctionGraph>;
 
+
+static ComponentLlvmExt parseComponent(ProcessingState* ps)
+{
+    TokenIr token = ps->lexer.PeekNextToken();
+    if(token.kind == IR::TokenKind::Keyword && 
+       std::get<0>(token.spec) == IR::Keyword::Define)
+    {
+        FunctionGraph Func;
+
+        return Func;
+    }
 }
 
 
 Module loadModule(std::string_view ir)
 {
     Module module{};
-    ProcessingState ps{ir, ir};
+    ProcessingState ps{LexerLlvm{ir}};
+
     while (true)
     {
         ComponentLlvmExt componentExt = parseComponent(&ps);

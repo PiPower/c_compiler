@@ -1,0 +1,297 @@
+#include "LexerLlvm.hpp"
+
+static constexpr const char* KeywordNames[] =
+{
+    // Boolean / declarations
+    "true", "false", "declare", "define", "global", "constant",
+
+    // Linkage / visibility
+    "dso_local", "dso_preemptable",
+    "private", "internal", "available_externally",
+    "linkonce", "linkonce_odr", "weak", "weak_odr",
+    "appending", "dllimport", "dllexport", "common",
+    "default", "hidden", "protected",
+    "unnamed_addr", "local_unnamed_addr",
+    "externally_initialized", "extern_weak", "external",
+    "thread_local", "localdynamic", "initialexec", "localexec",
+
+    // Constants
+    "zeroinitializer", "undef", "null", "none", "poison",
+
+    // Miscellaneous
+    "to", "caller", "within", "from",
+    "tail", "musttail", "notail",
+    "target", "triple", "source_filename",
+    "unwind", "datalayout",
+    "volatile", "atomic", "unordered", "monotonic",
+    "acquire", "release", "acq_rel", "seq_cst", "syncscope",
+
+    // Fast math
+    "nnan", "ninf", "nsz", "arcp", "contract",
+    "reassoc", "afn", "fast",
+
+    // Integer flags
+    "nuw", "nsw", "nusw", "exact", "disjoint",
+    "inbounds", "nneg", "same_sign", "inrange",
+
+    // Module-level
+    "addrspace", "section", "partition", "code_model",
+    "alias", "ifunc", "module", "asm", "sideeffect",
+    "inteldialect", "gc", "prefix", "prologue",
+
+    // Sanitizers
+    "nosanitize_address",
+    "nosanitize_hwaddress",
+    "sanitize_address_dyninit",
+
+    // Calling conventions
+    "ccc", "fastcc", "coldcc", "cfguard_checkcc",
+    "x86_stdcallcc", "x86_fastcallcc",
+    "x86_thiscallcc", "x86_vectorcallcc",
+    "arm_apcscc", "arm_aapcscc", "arm_aapcs_vfpcc",
+    "aarch64_vector_pcs", "aarch64_sve_vector_pcs",
+    "aarch64_sme_preserve_most_from_x0",
+    "aarch64_sme_preserve_most_from_x1",
+    "aarch64_sme_preserve_most_from_x2",
+    "msp430_intrcc", "avr_intrcc", "avr_signalcc",
+    "ptx_kernel", "ptx_device",
+    "spir_kernel", "spir_func", "intel_ocl_bicc",
+    "x86_64_sysvcc", "win64cc", "x86_regcallcc",
+    "swiftcc", "swifttailcc", "anyregcc",
+    "preserve_mostcc", "preserve_allcc", "preserve_nonecc",
+    "ghccc", "x86_intrcc", "hhvmcc", "hhvm_ccc",
+    "cxx_fast_tlscc",
+    "amdgpu_vs", "amdgpu_ls", "amdgpu_hs",
+    "amdgpu_es", "amdgpu_gs", "amdgpu_ps",
+    "amdgpu_cs", "amdgpu_cs_chain",
+    "amdgpu_cs_chain_preserve", "amdgpu_kernel",
+    "amdgpu_gfx", "amdgpu_gfx_whole_wave",
+    "tailcc", "m68k_rtdcc", "graalcc",
+    "riscv_vector_cc", "riscv_vls_cc",
+    "cheriot_compartment_callcc",
+    "cheriot_compartment_calleecc",
+    "cheriot_library_callcc",
+    "cc", "c",
+
+    // Attribute-list framing
+    "attributes", "sync", "async",
+
+    // Function / parameter attributes
+    "align", "alignstack", "allocalign", "allockind",
+    "allocptr", "allocsize", "alwaysinline",
+    "builtin", "byref", "byval", "captures", "cold",
+    "convergent", "coro_elide_safe",
+    "coro_only_destroy_when_complete",
+    "dead_on_return", "dead_on_unwind",
+    "dereferenceable", "dereferenceable_or_null",
+    "disable_sanitizer_instrumentation",
+    "elementtype", "fn_ret_thunk_extern", "hot",
+    "hybrid_patchable", "immarg", "inalloca",
+    "initializes", "inlinehint", "inreg", "jumptable",
+    "memory", "minsize", "mustprogress", "naked", "nest",
+    "noalias", "nobuiltin", "nocallback", "nocf_check",
+    "no_create_undef_or_poison", "no_divergence_source",
+    "noduplicate", "noext", "nofpclass", "nofree",
+    "noimplicitfloat", "noinline", "nomerge",
+    "nonlazybind", "nonnull", "noprofile", "norecurse",
+    "noredzone", "noreturn", "nosanitize_bounds",
+    "nosanitize_coverage", "nosync", "noundef", "nounwind",
+    "null_pointer_is_valid", "optdebug", "optforfuzzing",
+    "optnone", "optsize", "preallocated",
+    "presplitcoroutine", "range", "readnone", "readonly",
+    "returned", "returns_twice", "safestack",
+    "sanitize_address", "sanitize_alloc_token",
+    "sanitize_hwaddress", "sanitize_memory",
+    "sanitize_memtag", "sanitize_numerical_stability",
+    "sanitize_realtime", "sanitize_realtime_blocking",
+    "sanitize_thread", "sanitize_type",
+    "shadowcallstack", "signext", "skipprofile",
+    "speculatable", "speculative_load_hardening",
+    "sret", "ssp", "sspreq", "sspstrong", "strictfp",
+    "swiftasync", "swifterror", "swiftself",
+    "uwtable", "vscale_range", "willreturn",
+    "writable", "writeonly", "zeroext",
+
+    // Memory effects
+    "read", "write", "readwrite", "argmem",
+    "targetmem0", "targetmem1", "inaccessiblemem",
+    "errnomem", "argmemonly", "inaccessiblememonly",
+    "inaccessiblemem_or_argmemonly", "nocapture",
+
+    // Capture components
+    "address", "address_is_null", "provenance",
+    "read_provenance",
+
+    // NoFPClass components
+    "all", "nan", "snan", "qnan", "inf", "pinf",
+    "norm", "nnorm", "pnorm", "nsub", "psub",
+    "zero", "nzero", "pzero",
+
+    // Types / comdat
+    "type", "opaque", "comdat",
+    "any", "exactmatch", "largest",
+    "noduplicates", "samesize",
+
+    // Comparison predicates
+    "eq", "ne",
+    "slt", "sgt", "sle", "sge",
+    "ult", "ugt", "ule", "uge",
+    "oeq", "one", "olt", "ogt", "ole", "oge",
+    "ord", "uno", "ueq", "une",
+
+    // Atomic RMW operations
+    "xchg", "nand", "max", "min", "umax", "umin",
+    "fmax", "fmin", "fmaximum", "fminimum",
+    "uinc_wrap", "udec_wrap", "usub_cond", "usub_sat",
+
+    // Constant expressions
+    "splat", "vscale", "x",
+    "blockaddress", "dso_local_equivalent",
+    "nocfi", "ptrauth",
+
+    // Metadata / use lists
+    "distinct", "uselistorder", "uselistorder_bb",
+
+    // Exception handling
+    "personality", "cleanup", "catch", "filter",
+
+    // Summary index tokens
+    "path", "hash", "gv", "guid", "name",
+    "summaries", "flags", "blockcount",
+    "linkage", "visibility", "noteligibletoimport",
+    "live", "dso_local", "canautohide",
+    "importtype", "definition", "declaration",
+    "function", "insts", "funcflags",
+    "readnone", "readonly",
+    "norecurse", "returndoesnotalias",
+    "noinline", "alwaysinline",
+    "nounwind", "maythrow", "hasunknowncall",
+    "mustbeunreachable", "calls", "callee",
+    "params", "param", "hotness", "unknown",
+    "critical", "relbf", "variable", "vtablefuncs",
+    "virtfunc", "aliasee", "refs", "typeidinfo",
+    "typetests", "typetestassumevfuncs",
+    "typecheckedloadvfuncs",
+    "typetestassumeconstvfuncs",
+    "typecheckedloadconstvfuncs",
+    "vfuncid", "offset", "args", "typeid",
+    "typeidcompatiblevtable", "summary",
+    "typetestres", "kind", "unsat", "bytearray",
+    "inline", "single", "allones", "sizem1bitwidth",
+    "alignlog2", "sizem1", "bitmask", "inlinebits",
+    "vcallvisibility", "wpdresolutions", "wpdres",
+    "indir", "singleimpl", "branchfunnel",
+    "singleimplname", "resbyarg", "byarg",
+    "uniformretval", "uniqueretval", "virtualconstprop",
+    "info", "byte", "bit", "varflags", "callsites",
+    "clones", "stackids", "allocs", "versions",
+    "memprof", "notcold"
+};
+
+LexerLlvm::LexerLlvm(std::string_view baseFile)
+:
+tmp(IR::TokenKind::Unused), baseFile(baseFile), curr(0), currLine(0), offset(0)
+{
+    keywords.reserve(std::size(KeywordNames) * 5); // allocate some extra space for better hashing
+    for (size_t i = 0; i < std::size(KeywordNames); ++i)
+    {
+        keywords.emplace(KeywordNames[i], static_cast<IR::Keyword>(i));
+    }
+}
+
+bool LexerLlvm::IsHorizontalWhiteSpace(char C)
+{
+    return C == ' ' || C == '\v' || C == '\f' || C == '\t'; 
+}
+
+bool LexerLlvm::IsVerticalWhiteSpace(char C)
+{
+     return C == '\n' || C == '\r';
+}
+
+TokenIr LexerLlvm::GetNextToken()
+{
+    if(tmp.kind != IR::TokenKind::Unused)
+    {
+        TokenIr out = tmp;
+        tmp = {};
+        tmp.kind = IR::TokenKind::Unused;
+        return out;
+    }
+
+    return GetNextTokenInternal();
+}
+
+TokenIr LexerLlvm::GetNextTokenInternal() 
+{
+    if(baseFile.size() <= curr)
+    {
+        return TokenIr{IR::TokenKind::EndOfFile};
+    }
+    char C = baseFile.at(curr);
+    while (IsVerticalWhiteSpace(C) || IsHorizontalWhiteSpace(C)) 
+    {
+        offset++;
+        if(IsVerticalWhiteSpace(C))
+        {
+            currLine++;
+            offset = 0;
+        }
+        curr++;
+        C = baseFile.at(curr);
+
+        if(baseFile.size() <= curr)
+        {
+            return TokenIr{IR::TokenKind::EndOfFile};
+        }
+    }
+
+    if (IsAlpha(C))
+    {
+        return KeywordToken();
+    }
+
+    return TokenIr{IR::TokenKind::Error};
+}
+
+TokenIr LexerLlvm::PeekNextToken()
+{
+    if(tmp.kind == IR::TokenKind::Unused)
+    {
+        tmp = GetNextToken();
+    }
+    return tmp;
+}
+
+TokenIr LexerLlvm::KeywordToken()
+{
+    TokenIr token;
+    token.line = currLine;
+    token.offset = offset;
+
+    size_t keywordSpan = 1;
+    while (curr + keywordSpan < baseFile.size() &&
+           IsAlpha(baseFile.at(curr + keywordSpan)))
+    {
+        keywordSpan++;
+    }
+    token.tokenView = baseFile.substr(curr, keywordSpan);
+    curr += keywordSpan;
+    offset += keywordSpan;
+
+    auto iter = keywords.find(token.tokenView);
+    if(iter == keywords.cend())
+    {
+        printf("Undefined token at line %u at offset %u \n", currLine, offset);
+        std::exit(-1);
+    }
+
+    token.kind = IR::TokenKind::Keyword;
+    token.spec = iter->second;
+    return token;
+}
+
+bool LexerLlvm::IsAlpha(const char &c)
+{
+    return ('A' <= c  && c <= 'Z') || ('a' <= c  && c <= 'z' );
+}

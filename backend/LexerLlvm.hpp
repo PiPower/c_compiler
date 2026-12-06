@@ -1,0 +1,34 @@
+#pragma once
+#include "Llvm.hpp"
+#include "unordered_map"
+
+using TokenSpec = std::variant<IR::Keyword>;
+struct TokenIr
+{
+    IR::TokenKind kind;
+    TokenSpec spec;
+    std::string_view tokenView;
+    uint32_t line;
+    uint32_t offset;
+};
+
+class LexerLlvm
+{
+public:
+    LexerLlvm(std::string_view baseFile);
+    TokenIr GetNextToken();
+    TokenIr PeekNextToken();
+    TokenIr KeywordToken();
+    bool IsAlpha(const char &c);
+    bool IsHorizontalWhiteSpace(char C);
+    bool IsVerticalWhiteSpace(char C);
+private:
+    TokenIr GetNextTokenInternal();
+private:
+    TokenIr tmp;
+    std::string_view baseFile;
+    size_t curr;
+    uint32_t currLine;
+    uint32_t offset;
+    std::unordered_map<std::string_view, IR::Keyword> keywords; 
+};
