@@ -1,6 +1,7 @@
 #include "Module.hpp"
 #include "LexerLlvm.hpp"
 #include "Llvm.hpp"
+#define IssueWarning(logger, tokenIr, errorMsg, ...) logger.IssueWarningImpl(tokenIr.offset, tokenIr.line, errorMsg __VA_OPT__(,) __VA_ARGS__); exit(-1);
 
 static llvm::Linkage isLinkage(const TokenIr& token)
 {
@@ -146,6 +147,7 @@ static llvm::ReturnAttribute isReturnAttribute(const TokenIr& token)
 struct ProcessingState
 {
     LexerLlvm lexer;
+    Logger log;
 };
 
 
@@ -153,10 +155,59 @@ using ComponentLlvmExt = std::variant<std::monostate, Variable, FunctionGraph>;
 
 static FunctionGraph parseFunctionGraph(ProcessingState* ps)
 {
-    ps->lexer.ConsumeToken(IR::TokenKind::Keyword);
-    TokenIr token = ps->lexer.GetNextToken();
     FunctionGraph graph;
 
+    ps->lexer.ConsumeToken(IR::TokenKind::Keyword);
+    TokenIr token = ps->lexer.GetNextToken();
+
+    graph.linkage = isLinkage(token);
+    if(graph.linkage != llvm::Linkage::Unspecified)
+    {
+        token = ps->lexer.GetNextToken();
+    }
+
+    graph.preemptionSpec = isPreemptionSpecifier(token);
+    if(graph.preemptionSpec != llvm::PreemptionSpecifier::Unspecified)
+    {
+        token = ps->lexer.GetNextToken();
+    }
+
+    graph.visibility = isVisibility(token);
+    if(graph.visibility != llvm::Visibility::Unspecified)
+    {
+        token = ps->lexer.GetNextToken();
+    }
+
+    graph.dllStorageClass = isDLLStorageClass(token);
+    if(graph.dllStorageClass != llvm::DLLStorageClass::Unspecified)
+    {
+        token = ps->lexer.GetNextToken();
+    }
+
+    graph.callingConvention = isCallingConvention(token);
+    if(graph.callingConvention != llvm::CallingConvention::Unspecified)
+    {
+        token = ps->lexer.GetNextToken();
+    }
+
+    graph.returnAttribute = isReturnAttribute(token);
+    if(graph.returnAttribute != llvm::ReturnAttribute::Unspecified)
+    {
+        token = ps->lexer.GetNextToken();
+    }
+
+    if(token.kind != IR::TokenKind::IntegerType &&
+       token.kind != IR::TokenKind::VoidType &&
+       token.kind != IR::TokenKind::PointerType)
+    {
+
+    }
+    
+    if(token.kind != IR::TokenKind::GlobalVariable)
+    {
+        IssueWarning(ps->log, token, "Expected token to be variable");
+    }
+    return graph;
 }
 
 static ComponentLlvmExt parseComponent(ProcessingState* ps)
@@ -173,7 +224,7 @@ static ComponentLlvmExt parseComponent(ProcessingState* ps)
 Module loadModule(std::string_view ir)
 {
     Module module{};
-    ProcessingState ps{LexerLlvm{ir}};
+    ProcessingState ps{LexerLlvm{ir}, Logger(nullptr, "LlvmModule")};
 
     while (true)
     {

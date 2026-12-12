@@ -5,6 +5,12 @@
 struct Logger
 {
     Logger(FileManager* fm, const char* modName);
+    void IssueWarningImpl(   
+        int64_t offset,
+        int64_t line,
+        const char *errMsg,
+        ...);
+
     void IssueWarningImpl(
         const Token *token,
         const char *errMsg,

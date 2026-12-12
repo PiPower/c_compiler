@@ -8,6 +8,21 @@ fm(fm), modName(modName)
 }
 
 void Logger::IssueWarningImpl(
+    int64_t offset,
+    int64_t line,
+    const char *errMsg,
+    ...)
+{
+    SourceLocation loc(0, offset, line, 0);
+    va_list args;
+    va_start(args, errMsg);
+    IssueWarningImpl(nullptr, &loc, errMsg, args);
+    va_end(args);
+
+    return;
+}
+
+void Logger::IssueWarningImpl(
     const Token *token,
     const char *errMsg,
     ...)
@@ -41,7 +56,7 @@ void Logger::IssueWarningImpl(
         const char* errMsg,
         va_list args)
 {
-    if(fileId)
+    if(fm && fileId)
     {
         FILE_STATE fileState;
         if(fm->GetFileState(fileId, &fileState) == 0)

@@ -21,6 +21,7 @@ public:
     TokenIr KeywordToken();
     bool ConsumeToken(IR::TokenKind kind);
     bool IsAlpha(const char &c);
+    bool IsDigit(const char c);
     bool IsHorizontalWhiteSpace(char C);
     bool IsVerticalWhiteSpace(char C);
 private:

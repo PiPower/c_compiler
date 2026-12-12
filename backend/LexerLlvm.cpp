@@ -246,7 +246,7 @@ TokenIr LexerLlvm::GetNextTokenInternal()
         }
     }
 
-    if (IsAlpha(C))
+    if (IsAlpha(C) || C == '_')
     {
         return KeywordToken();
     }
@@ -271,14 +271,27 @@ TokenIr LexerLlvm::KeywordToken()
 
     size_t keywordSpan = 1;
     while (curr + keywordSpan < baseFile.size() &&
-           IsAlpha(baseFile.at(curr + keywordSpan)))
+           (IsAlpha(baseFile.at(curr + keywordSpan)) || 
+            baseFile.at(curr + keywordSpan) == '_') )
     {
         keywordSpan++;
     }
     token.tokenView = baseFile.substr(curr, keywordSpan);
+    if(token.tokenView == "i")
+    {
+        while (IsDigit(baseFile.at(curr + keywordSpan)))
+        {
+            keywordSpan++;
+        }
+        token.tokenView = baseFile.substr(curr, keywordSpan);
+        curr += keywordSpan;
+        offset += keywordSpan;
+        token.kind = IR::TokenKind::IntegerType;
+        return token;
+    }
+
     curr += keywordSpan;
     offset += keywordSpan;
-
     auto iter = keywords.find(token.tokenView);
     if(iter == keywords.cend())
     {
@@ -304,4 +317,9 @@ bool LexerLlvm::ConsumeToken(IR::TokenKind kind)
 bool LexerLlvm::IsAlpha(const char &c)
 {
     return ('A' <= c  && c <= 'Z') || ('a' <= c  && c <= 'z' );
+}
+
+bool LexerLlvm::IsDigit(const char c)
+{
+    return '0' <= c  && c <= '9';
 }
