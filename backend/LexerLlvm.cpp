@@ -262,7 +262,10 @@ TokenIr LexerLlvm::GetNextTokenInternal()
     {
         return KeywordToken();
     }
-
+    else if(C == '@' || C == '%' )
+    {
+        return Identifier();
+    }
     return TokenIr{IR::TokenKind::Error};
 }
 
@@ -278,6 +281,36 @@ TokenIr LexerLlvm::PeekNextToken()
         tmp = GetNextToken();
     }
     return tmp;
+}
+
+TokenIr LexerLlvm::Identifier()
+{
+    TokenIr token;
+    token.kind = baseFile.at(curr) == '@' ?
+                 IR::TokenKind::GlobalVariable : IR::TokenKind::LocalVariable;
+    token.line = currLine;
+    token.offset = offset;
+
+    size_t base = curr;
+    curr++;
+    char C = baseFile.at(curr);
+    if(curr >= baseFile.size() || !(IsAlpha(C) || C =='$' || C=='.' || C=='_' ))
+    {
+        goto leave;
+    }
+
+    while ( IsAlpha(C) || IsDigit(C) || C =='$' || C=='.' || C=='_')
+    {
+        curr++;
+        if(curr >= baseFile.size())
+        {
+            break;
+        }
+        C = baseFile.at(curr);
+    }
+leave:
+    token.tokenView = baseFile.substr(base, curr - base);
+    return token;
 }
 
 TokenIr LexerLlvm::KeywordToken()

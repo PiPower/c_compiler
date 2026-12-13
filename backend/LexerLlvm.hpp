@@ -19,8 +19,10 @@ public:
     void Putback(TokenIr token);
     TokenIr GetNextToken();
     TokenIr PeekNextToken();
-    TokenIr KeywordToken();
     bool ConsumeToken(IR::TokenKind kind);
+private:
+    TokenIr Identifier();
+    TokenIr KeywordToken();
     bool IsAlpha(const char &c);
     bool IsDigit(const char c);
     bool IsHorizontalWhiteSpace(char C);

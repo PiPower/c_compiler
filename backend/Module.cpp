@@ -241,7 +241,8 @@ static FunctionGraph parseFunctionGraph(ProcessingState* ps)
     }
     
     token = ps->lexer.GetNextToken();
-    if(token.kind != IR::TokenKind::GlobalVariable)
+    if(token.kind != IR::TokenKind::GlobalVariable ||
+       token.tokenView.size() == 1)
     {
         IssueWarning(ps->log, token, "Expected token to be variable");
     }
