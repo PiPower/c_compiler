@@ -3,6 +3,16 @@
 #include "Llvm.hpp"
 #define IssueWarning(logger, tokenIr, errorMsg, ...) logger.IssueWarningImpl(tokenIr.offset, tokenIr.line, errorMsg __VA_OPT__(,) __VA_ARGS__); exit(-1);
 
+struct ProcessingState
+{
+    Module* targetModule;
+    LexerLlvm lexer;
+    Logger log;
+};
+
+
+using ComponentLlvmExt = std::variant<std::monostate, Variable, FunctionGraph>;
+
 static llvm::Linkage isLinkage(const TokenIr& token)
 {
     if (token.kind != IR::TokenKind::Keyword || 
@@ -144,14 +154,41 @@ static llvm::ReturnAttribute isReturnAttribute(const TokenIr& token)
     }
 }
 
-struct ProcessingState
+
+static const Type* parseIntegerType(ProcessingState* ps)
 {
-    LexerLlvm lexer;
-    Logger log;
-};
+    TokenIr token = ps->lexer.GetNextToken();
+    std::unordered_map<std::string_view, Type*>& typesMap = ps->targetModule->types;
+    auto typeIter = typesMap.find(token.tokenView);
+    if(typeIter != typesMap.cend())
+    {
+        typeIter->second;
+    }
 
+    Type* type = ps->targetModule->heap.allocate<Type>();
+    uint32_t bitWidth = std::stoi(token.tokenView.data() + 1 );
+    type->type = llvm::Type::Integer;
+    type->size = (bitWidth + 7)/8;
+    type->alignment = 1;
+    while (type->alignment < type->size)
+        type->alignment <<= 1;
 
-using ComponentLlvmExt = std::variant<std::monostate, Variable, FunctionGraph>;
+    typesMap[token.tokenView] = type;
+    return type;
+}
+
+static const Type* parseReturnType(ProcessingState* ps)
+{
+    TokenIr token = ps->lexer.PeekNextToken();
+
+    switch (token.kind)
+    {
+    case IR::TokenKind::IntegerType: return parseIntegerType(ps);
+    default: return nullptr;
+    }
+
+    return nullptr;
+}
 
 static FunctionGraph parseFunctionGraph(ProcessingState* ps)
 {
@@ -196,13 +233,14 @@ static FunctionGraph parseFunctionGraph(ProcessingState* ps)
         token = ps->lexer.GetNextToken();
     }
 
-    if(token.kind != IR::TokenKind::IntegerType &&
-       token.kind != IR::TokenKind::VoidType &&
-       token.kind != IR::TokenKind::PointerType)
+    ps->lexer.Putback(token);
+    graph.returnType = parseReturnType(ps);
+    if(!graph.returnType)
     {
-
+        IssueWarning(ps->log, token, "Function does not return type");
     }
     
+    token = ps->lexer.GetNextToken();
     if(token.kind != IR::TokenKind::GlobalVariable)
     {
         IssueWarning(ps->log, token, "Expected token to be variable");
@@ -221,10 +259,10 @@ static ComponentLlvmExt parseComponent(ProcessingState* ps)
 }
 
 
-Module loadModule(std::string_view ir)
+Module* loadModule(std::string_view ir)
 {
-    Module module{};
-    ProcessingState ps{LexerLlvm{ir}, Logger(nullptr, "LlvmModule")};
+    Module* module = new Module{.heap = PagedHeap(10)};
+    ProcessingState ps{module, LexerLlvm{ir}, Logger(nullptr, "LlvmModule")};
 
     while (true)
     {
@@ -240,7 +278,7 @@ Module loadModule(std::string_view ir)
 
             if constexpr (!std::is_same_v<T, std::monostate>)
             {
-                module.components.emplace_back(std::forward<decltype(component)>(component));
+                module->components.emplace_back(std::forward<decltype(component)>(component));
             }
         };
 

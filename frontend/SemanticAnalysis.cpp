@@ -651,6 +651,7 @@ void SemanticAnalyzer::AnalyzeStructUnion(const Ast::Node *structTree, DeclSpecs
             members[idx].bitCount = structDecls[i].declarators[j].bitCount;
             members[idx].accArr = structDecls[i].declarators[j].decl.accArr;
             members[idx].memberType = memType->dType;
+            members[idx].memberSymType = memType;
             // if elemnt is passed by stack it propagates to parent
             if(!( DecaysToPointer(&members[idx].accArr))  && memType->passByValue == 0 )
             {

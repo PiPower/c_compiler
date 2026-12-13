@@ -1,7 +1,7 @@
 #pragma once
 #include "LlvmIR.hpp"
-#include "unordered_map"
-
+#include <unordered_map>
+#include <queue>
 using TokenSpec = std::variant<IR::Keyword>;
 struct TokenIr
 {
@@ -16,6 +16,7 @@ class LexerLlvm
 {
 public:
     LexerLlvm(std::string_view baseFile);
+    void Putback(TokenIr token);
     TokenIr GetNextToken();
     TokenIr PeekNextToken();
     TokenIr KeywordToken();
@@ -33,4 +34,5 @@ private:
     uint32_t currLine;
     uint32_t offset;
     std::unordered_map<std::string_view, IR::Keyword> keywords; 
+    std::queue<TokenIr> putback;
 };

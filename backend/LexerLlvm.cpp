@@ -199,6 +199,11 @@ tmp(IR::TokenKind::Unused), baseFile(baseFile), curr(0), currLine(0), offset(0)
     }
 }
 
+void LexerLlvm::Putback(TokenIr token) 
+{
+    putback.push(token);
+}
+
 bool LexerLlvm::IsHorizontalWhiteSpace(char C)
 {
     return C == ' ' || C == '\v' || C == '\f' || C == '\t'; 
@@ -211,6 +216,13 @@ bool LexerLlvm::IsVerticalWhiteSpace(char C)
 
 TokenIr LexerLlvm::GetNextToken()
 {
+    if(putback.size() > 0 )
+    {
+        TokenIr out = putback.front();
+        putback.pop();
+        return out;
+    }
+
     if(tmp.kind != IR::TokenKind::Unused)
     {
         TokenIr out = tmp;
@@ -256,6 +268,11 @@ TokenIr LexerLlvm::GetNextTokenInternal()
 
 TokenIr LexerLlvm::PeekNextToken()
 {
+    if(putback.size() > 0 )
+    {
+        return putback.front();
+    }
+
     if(tmp.kind == IR::TokenKind::Unused)
     {
         tmp = GetNextToken();

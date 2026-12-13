@@ -118,5 +118,13 @@ enum class ReturnAttribute : std::uint8_t
     Dereferenceable,
     DereferenceableOrNull
 };
+
+enum class Type
+{
+    Unspecified,
+    Integer,
+    Float,
+    Struct
+};
  
 }

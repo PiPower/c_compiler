@@ -191,13 +191,14 @@ struct Declarator
     const Ast::Node* initExpr;
 };
 
-
+struct  SymbolType;
 struct Member
 {
     AccessArray accArr;
     AccessArray typedefAccArr;
     TypeBits declType; 
     BuiltIn::Type memberType;
+    SymbolType* memberSymType;
     int64_t bitCount;
     uint64_t size;
     std::string_view typeName;
