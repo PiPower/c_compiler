@@ -126,5 +126,99 @@ enum class Type
     Float,
     Struct
 };
- 
+
+enum class Instruction : std::uint8_t
+{
+    Unspecified,
+    DSOPreemptable,
+    DSOLocal
+};
+
+enum class Opcode : uint16_t
+{
+    // Unary
+    FNeg,
+
+    // Integer arithmetic
+    Add,
+    Sub,
+    Mul,
+    UDiv,
+    SDiv,
+    URem,
+    SRem,
+    Shl,
+    LShr,
+    AShr,
+    And,
+    Or,
+    Xor,
+
+    // Floating-point arithmetic
+    FAdd,
+    FSub,
+    FMul,
+    FDiv,
+    FRem,
+
+    // Comparisons
+    ICmp,
+    FCmp,
+
+    // Casts
+    Trunc,
+    ZExt,
+    SExt,
+    FPTrunc,
+    FPExt,
+    UIToFP,
+    SIToFP,
+    FPToUI,
+    FPToSI,
+    IntToPtr,
+    PtrToAddr,
+    PtrToInt,
+    BitCast,
+    AddrSpaceCast,
+
+    // Other
+    Phi,
+    Call,
+    Select,
+    VAArg,
+    LandingPad,
+
+    // Terminators
+    Ret,
+    Br,
+    Switch,
+    IndirectBr,
+    Invoke,
+    Resume,
+    Unreachable,
+    CleanupRet,
+    CatchRet,
+    CatchSwitch,
+    CatchPad,
+    CleanupPad,
+    CallBr,
+
+    // Memory
+    Alloca,
+    Load,
+    Store,
+    AtomicCmpXchg,
+    AtomicRMW,
+    Fence,
+    GetElementPtr,
+
+    // Vector / aggregate
+    ExtractElement,
+    InsertElement,
+    ShuffleVector,
+    ExtractValue,
+    InsertValue,
+    Freeze
+};
+
 }

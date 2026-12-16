@@ -258,15 +258,46 @@ TokenIr LexerLlvm::GetNextTokenInternal()
         }
     }
 
-    if (IsAlpha(C) || C == '_')
+    switch (C)
     {
-        return KeywordToken();
-    }
-    else if(C == '@' || C == '%' )
-    {
+    case '.':
+        if (baseFile.substr(curr, 3) == "...")
+        {
+            TokenIr token{IR::TokenKind::DotDotDot};
+            token.tokenView = baseFile.substr(curr, 3);
+            token.line = currLine;
+            token.offset = offset;
+            curr += 3;
+            offset += 3;
+            return token;
+        }
+        break;
+    case '=': return TokenIr{IR::TokenKind::Equal, {}, baseFile.substr(curr++, 1), currLine, offset++};
+    case ',': return TokenIr{IR::TokenKind::Comma, {}, baseFile.substr(curr++, 1), currLine, offset++};
+    case '*': return TokenIr{IR::TokenKind::Star, {}, baseFile.substr(curr++, 1), currLine, offset++};
+    case '[': return TokenIr{IR::TokenKind::LSquare, {}, baseFile.substr(curr++, 1), currLine, offset++};
+    case ']': return TokenIr{IR::TokenKind::RSquare, {}, baseFile.substr(curr++, 1), currLine, offset++};
+    case '{': return TokenIr{IR::TokenKind::LBrace, {}, baseFile.substr(curr++, 1), currLine, offset++};
+    case '}': return TokenIr{IR::TokenKind::RBrace, {}, baseFile.substr(curr++, 1), currLine, offset++};
+    case '<': return TokenIr{IR::TokenKind::Less, {}, baseFile.substr(curr++, 1), currLine, offset++};
+    case '>': return TokenIr{IR::TokenKind::Greater, {}, baseFile.substr(curr++, 1), currLine, offset++};
+    case '(': return TokenIr{IR::TokenKind::LParen, {}, baseFile.substr(curr++, 1), currLine, offset++};
+    case ')': return TokenIr{IR::TokenKind::RParen, {}, baseFile.substr(curr++, 1), currLine, offset++};
+    case '!': return TokenIr{IR::TokenKind::Exclaim, {}, baseFile.substr(curr++, 1), currLine, offset++};
+    case '|': return TokenIr{IR::TokenKind::Bar, {}, baseFile.substr(curr++, 1), currLine, offset++};
+    case ':': return TokenIr{IR::TokenKind::Colon, {}, baseFile.substr(curr++, 1), currLine, offset++};
+    case '#': return TokenIr{IR::TokenKind::Hash, {}, baseFile.substr(curr++, 1), currLine, offset++};
+    case '@':
+    case '%':
         return Identifier();
+    case '0': case '1': case '2': case '3': case '4':
+    case '5': case '6': case '7': case '8': case '9':
+        return Constant();
+    default:
+        break;
     }
-    return TokenIr{IR::TokenKind::Error};
+
+    return KeywordToken();
 }
 
 TokenIr LexerLlvm::PeekNextToken()
@@ -354,6 +385,27 @@ TokenIr LexerLlvm::KeywordToken()
     return token;
 }
 
+TokenIr LexerLlvm::Constant()
+{
+    size_t span = 1;
+    while (IsDigit(baseFile.at(curr + span)))
+    {
+        span++;
+    }
+    if(curr + span < baseFile.size() && baseFile.at(curr + span) == '.')
+    {
+        printf("Float are not supported by llvm lexer \n");
+        exit(-1);
+    }
+    TokenIr out = {};
+    out.kind = IR::TokenKind::IntegerLiteral;
+    out.line = currLine;
+    out.offset = offset;
+    out.tokenView = baseFile.substr(curr, span);
+    curr += span;
+    return out;
+}
+
 bool LexerLlvm::ConsumeToken(IR::TokenKind kind)
 {
     TokenIr token = GetNextToken();
@@ -362,6 +414,17 @@ bool LexerLlvm::ConsumeToken(IR::TokenKind kind)
         return false;
     }
     return true;
+}
+
+TokenIr LexerLlvm::FetchToken(IR::TokenKind kind)
+{
+    TokenIr token = GetNextToken();
+    if(token.kind != kind)
+    {
+        printf("Unexpected token has been fetched \n");
+        exit(-1);
+    }
+    return token;
 }
 
 bool LexerLlvm::IsAlpha(const char &c)

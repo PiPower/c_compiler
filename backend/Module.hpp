@@ -14,6 +14,20 @@ struct Type
     llvm::Type type;
 };
 
+
+struct Instruction
+{
+    std::string_view dest;
+    std::string_view src1;
+    std::string_view src2;
+};
+
+struct CodeBlock
+{
+    size_t instructionCount;
+    Instruction* instArray;
+};
+
 struct FunctionGraph
 {
     llvm::Linkage linkage;
@@ -23,11 +37,13 @@ struct FunctionGraph
     llvm::CallingConvention callingConvention;
     llvm::ReturnAttribute returnAttribute;
     const Type* returnType;
+    std::string_view fnName;
+    std::vector<CodeBlock*> codeBlocks;
 };
 
 struct Variable
 {
-
+    char placeholder;
 };
 
 using ComponentLlvm = std::variant<Variable, FunctionGraph>;

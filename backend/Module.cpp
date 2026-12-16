@@ -190,6 +190,25 @@ static const Type* parseReturnType(ProcessingState* ps)
     return nullptr;
 }
 
+static Instruction parseInstruction(ProcessingState* ps)
+{
+    TokenIr token = ps->lexer.FetchToken(IR::TokenKind::LocalVariable);
+    std::string_view dest = token.tokenView;
+    
+}
+
+static void parseFunctionBody(ProcessingState* ps, FunctionGraph* fg)
+{
+    TokenIr token = ps->lexer.PeekNextToken();
+    std::vector<Instruction> instVec;
+    instVec.reserve(100);
+    while (token.kind == IR::TokenKind::LocalVariable)
+    {
+        instVec.push_back(parseInstruction(ps));
+    }
+    
+}
+
 static FunctionGraph parseFunctionGraph(ProcessingState* ps)
 {
     FunctionGraph graph;
@@ -241,11 +260,36 @@ static FunctionGraph parseFunctionGraph(ProcessingState* ps)
     }
     
     token = ps->lexer.GetNextToken();
+    graph.fnName=token.tokenView;
     if(token.kind != IR::TokenKind::GlobalVariable ||
        token.tokenView.size() == 1)
     {
         IssueWarning(ps->log, token, "Expected token to be variable");
     }
+
+    token = ps->lexer.GetNextToken();
+    if(token.kind == IR::TokenKind::LParen)
+    {
+        // dont support param parsing for now
+        ps->lexer.ConsumeToken(IR::TokenKind::RParen);
+        token = ps->lexer.GetNextToken();
+    }
+
+    if(token.kind == IR::TokenKind::Hash)
+    {
+        ps->lexer.ConsumeToken(IR::TokenKind::IntegerLiteral);
+        token = ps->lexer.GetNextToken();
+    }
+
+    if(token.kind != IR::TokenKind::LBrace)
+    {
+        printf("Function body does not exist \n");
+        exit(-1);
+    }
+    parseFunctionBody(ps, &graph);
+    ps->lexer.ConsumeToken(IR::TokenKind::RBrace);
+
+
     return graph;
 }
 

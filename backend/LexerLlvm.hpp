@@ -20,9 +20,11 @@ public:
     TokenIr GetNextToken();
     TokenIr PeekNextToken();
     bool ConsumeToken(IR::TokenKind kind);
+    TokenIr FetchToken(IR::TokenKind kind);
 private:
     TokenIr Identifier();
     TokenIr KeywordToken();
+    TokenIr Constant();
     bool IsAlpha(const char &c);
     bool IsDigit(const char c);
     bool IsHorizontalWhiteSpace(char C);
