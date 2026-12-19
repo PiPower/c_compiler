@@ -9,18 +9,37 @@
 
 struct Type
 {
-    uint32_t size;
+    size_t bitSize;
     uint32_t alignment;
     llvm::Type type;
 };
 
+struct AllocaTraits
+{
+    bool inalloca;
+    Type* type;
+    size_t elemCount;
+    size_t alignment;
+    size_t addrSpace;
+};
+
+
+struct Op
+{
+    llvm::Opcode opcode;
+    union OpTraits
+    {
+        AllocaTraits alloca;
+    } trt;
+    
+};
 
 struct Instruction
 {
     std::string_view dest;
     std::string_view src1;
     std::string_view src2;
-    llvm::Opcode opcode;
+    Op op;
 };
 
 struct CodeBlock

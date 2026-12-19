@@ -162,22 +162,21 @@ static const Type* parseIntegerType(ProcessingState* ps)
     auto typeIter = typesMap.find(token.tokenView);
     if(typeIter != typesMap.cend())
     {
-        typeIter->second;
+        return typeIter->second;
     }
 
     Type* type = ps->targetModule->heap.allocate<Type>();
-    uint32_t bitWidth = std::stoi(token.tokenView.data() + 1 );
     type->type = llvm::Type::Integer;
-    type->size = (bitWidth + 7)/8;
+    type->bitSize = std::stoi(token.tokenView.data() + 1 );
     type->alignment = 1;
-    while (type->alignment < type->size)
+    while (type->alignment < (type->bitSize + 7)/8)
         type->alignment <<= 1;
 
     typesMap[token.tokenView] = type;
     return type;
 }
 
-static const Type* parseReturnType(ProcessingState* ps)
+static const Type* parseType(ProcessingState* ps)
 {
     TokenIr token = ps->lexer.PeekNextToken();
 
@@ -192,7 +191,85 @@ static const Type* parseReturnType(ProcessingState* ps)
 
 static Instruction parseAlloca(ProcessingState* ps, const std::string_view dst)
 {
+    TokenIr token = ps->lexer.FetchToken(IR::TokenKind::Opcode);
+    if (!std::holds_alternative<llvm::Opcode>(token.spec) ||
+        std::get<llvm::Opcode>(token.spec) != llvm::Opcode::Alloca)
+    {
+        IssueWarning(ps->log, token, "Expected alloca opcode");
+    }
 
+    bool inalloca = false;
+    token = ps->lexer.PeekNextToken();
+    if (token.kind == IR::TokenKind::Keyword &&
+        std::holds_alternative<IR::Keyword>(token.spec) &&
+        std::get<IR::Keyword>(token.spec) == IR::Keyword::InAlloca)
+    {
+        ps->lexer.GetNextToken();
+        inalloca = true;
+    }
+
+    const Type* allocatedType = parseType(ps);
+    if (!allocatedType)
+    {
+        token = ps->lexer.PeekNextToken();
+        IssueWarning(ps->log, token, "Unsupported alloca type");
+    }
+
+    size_t elemCount = 1;
+    size_t alignment = 0;
+    size_t addrSpace = 0;
+
+    while (ps->lexer.PeekNextToken().kind == IR::TokenKind::Comma)
+    {
+        ps->lexer.GetNextToken();
+        token = ps->lexer.PeekNextToken();
+
+        if (token.kind == IR::TokenKind::IntegerType)
+        {
+            // LLVM spells the element count as a typed integer operand.
+            // Unused at this point
+            parseIntegerType(ps);
+            token = ps->lexer.FetchToken(IR::TokenKind::IntegerLiteral);
+            elemCount = std::stoull(token.tokenView.data());
+            continue;
+        }
+
+        if (token.kind == IR::TokenKind::Keyword &&
+            std::holds_alternative<IR::Keyword>(token.spec))
+        {
+            switch (std::get<IR::Keyword>(token.spec))
+            {
+            case IR::Keyword::Align:
+                ps->lexer.GetNextToken();
+                token = ps->lexer.FetchToken(IR::TokenKind::IntegerLiteral);
+                alignment = std::stoull(token.tokenView.data());
+                continue;
+            case IR::Keyword::AddrSpace:
+                ps->lexer.GetNextToken();
+                ps->lexer.FetchToken(IR::TokenKind::LParen);
+                token = ps->lexer.FetchToken(IR::TokenKind::IntegerLiteral);
+                addrSpace = std::stoull(token.tokenView.data());
+                ps->lexer.FetchToken(IR::TokenKind::RParen);
+                continue;
+            default:
+                break;
+            }
+        }
+
+        IssueWarning(ps->log, token, "Unexpected alloca attribute");
+    }
+
+    Instruction inst{};
+    inst.dest = dst;
+    inst.op.opcode = llvm::Opcode::Alloca;
+    inst.op.trt.alloca = AllocaTraits{
+        inalloca,
+        const_cast<Type*>(allocatedType),
+        elemCount,
+        alignment,
+        addrSpace
+    };
+    return inst;
 }
 
 static Instruction parseInstruction(ProcessingState* ps)
@@ -268,7 +345,7 @@ static FunctionGraph parseFunctionGraph(ProcessingState* ps)
     }
 
     ps->lexer.Putback(token);
-    graph.returnType = parseReturnType(ps);
+    graph.returnType = parseType(ps);
     if(!graph.returnType)
     {
         IssueWarning(ps->log, token, "Function does not return type");
