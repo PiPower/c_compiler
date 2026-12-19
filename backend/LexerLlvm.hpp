@@ -1,8 +1,9 @@
 #pragma once
 #include "LlvmIR.hpp"
+#include "Llvm.hpp"
 #include <unordered_map>
 #include <queue>
-using TokenSpec = std::variant<IR::Keyword>;
+using TokenSpec = std::variant<IR::Keyword, llvm::Opcode>;
 struct TokenIr
 {
     IR::TokenKind kind;
@@ -38,5 +39,6 @@ private:
     uint32_t currLine;
     uint32_t offset;
     std::unordered_map<std::string_view, IR::Keyword> keywords; 
+    std::unordered_map<std::string_view, llvm::Opcode> opcodes; 
     std::queue<TokenIr> putback;
 };

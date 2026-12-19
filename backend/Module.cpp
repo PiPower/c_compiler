@@ -190,11 +190,26 @@ static const Type* parseReturnType(ProcessingState* ps)
     return nullptr;
 }
 
+static Instruction parseAlloca(ProcessingState* ps, const std::string_view dst)
+{
+
+}
+
 static Instruction parseInstruction(ProcessingState* ps)
 {
     TokenIr token = ps->lexer.FetchToken(IR::TokenKind::LocalVariable);
     std::string_view dest = token.tokenView;
-    
+    ps->lexer.ConsumeToken(IR::TokenKind::Equal);
+    token = ps->lexer.PeekNextToken();
+
+    switch (std::get<1>(token.spec))
+    {
+    case llvm::Opcode::Alloca: return parseAlloca(ps, dest);
+    default:
+        printf("Unsupported opcode \n"); exit(-1);
+        break;
+    }
+    return {};
 }
 
 static void parseFunctionBody(ProcessingState* ps, FunctionGraph* fg)

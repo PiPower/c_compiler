@@ -20,6 +20,7 @@ struct Instruction
     std::string_view dest;
     std::string_view src1;
     std::string_view src2;
+    llvm::Opcode opcode;
 };
 
 struct CodeBlock

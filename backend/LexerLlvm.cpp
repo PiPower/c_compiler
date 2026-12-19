@@ -188,14 +188,56 @@ static constexpr const char* KeywordNames[] =
     "memprof", "notcold"
 };
 
+static constexpr const char* OpcodeNames[] = {
+    // Unary
+    "fneg",
+
+    // Integer arithmetic
+    "add", "sub", "mul", "udiv", "sdiv", "urem", "srem",
+    "shl", "lshr", "ashr", "and", "or", "xor",
+
+    // Floating-point arithmetic
+    "fadd", "fsub", "fmul", "fdiv", "frem",
+
+    // Comparisons
+    "icmp", "fcmp",
+
+    // Casts
+    "trunc", "zext", "sext", "fptrunc", "fpext", "uitofp",
+    "sitofp", "fptoui", "fptosi", "inttoptr", "ptrtoaddr",
+    "ptrtoint", "bitcast", "addrspacecast",
+
+    // Other
+    "phi", "call", "select", "va_arg", "landingpad",
+
+    // Terminators
+    "ret", "br", "switch", "indirectbr", "invoke", "resume",
+    "unreachable", "cleanupret", "catchret", "catchswitch",
+    "catchpad", "cleanuppad", "callbr",
+
+    // Memory
+    "alloca", "load", "store", "cmpxchg", "atomicrmw",
+    "fence", "getelementptr",
+
+    // Vector / aggregate
+    "extractelement", "insertelement", "shufflevector",
+    "extractvalue", "insertvalue", "freeze"
+};
+
 LexerLlvm::LexerLlvm(std::string_view baseFile)
 :
 tmp(IR::TokenKind::Unused), baseFile(baseFile), curr(0), currLine(0), offset(0)
 {
     keywords.reserve(std::size(KeywordNames) * 5); // allocate some extra space for better hashing
+    opcodes.reserve(std::size(OpcodeNames) * 5);
     for (size_t i = 0; i < std::size(KeywordNames); ++i)
     {
         keywords.emplace(KeywordNames[i], static_cast<IR::Keyword>(i));
+    }
+
+    for (size_t i = 0; i < std::size(OpcodeNames); ++i)
+    {
+        opcodes.emplace(OpcodeNames[i], static_cast<llvm::Opcode>(i) );
     }
 }
 
@@ -325,8 +367,13 @@ TokenIr LexerLlvm::Identifier()
     size_t base = curr;
     curr++;
     char C = baseFile.at(curr);
+
     if(curr >= baseFile.size() || !(IsAlpha(C) || C =='$' || C=='.' || C=='_' ))
     {
+        // possibly unnamed variable
+        while (curr < baseFile.size() && 
+               IsDigit(baseFile.at(curr)))
+        {curr++;}
         goto leave;
     }
 
@@ -373,16 +420,25 @@ TokenIr LexerLlvm::KeywordToken()
 
     curr += keywordSpan;
     offset += keywordSpan;
-    auto iter = keywords.find(token.tokenView);
-    if(iter == keywords.cend())
+    auto iterKw = keywords.find(token.tokenView);
+    if(iterKw != keywords.cend())
     {
-        printf("Undefined token at line %u at offset %u \n", currLine, offset);
-        std::exit(-1);
+        token.kind = IR::TokenKind::Keyword;
+        token.spec = iterKw->second;
+        return token;
     }
 
-    token.kind = IR::TokenKind::Keyword;
-    token.spec = iter->second;
-    return token;
+    auto iterOp = opcodes.find(token.tokenView);
+    if(iterOp != opcodes.cend())
+    {
+        token.kind = IR::TokenKind::Opcode;
+        token.spec = iterOp->second;
+        return token;
+    }
+
+    printf("Undefined token at line %u at offset %u \n", currLine, offset);
+    std::exit(-1);
+    return {};
 }
 
 TokenIr LexerLlvm::Constant()
