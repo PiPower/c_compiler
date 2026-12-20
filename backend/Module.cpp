@@ -392,7 +392,6 @@ static std::string_view parseMemoryValue(ProcessingState* ps)
         token.kind == IR::TokenKind::GlobalVariable ||
         token.kind == IR::TokenKind::IntegerLiteral)
         return token.tokenView;
-
     IssueWarning(ps->log, token, "Expected a supported memory access value");
 }
 
@@ -473,6 +472,40 @@ static Instruction parseLoadAccess(ProcessingState* ps, const std::string_view d
     inst.src1 = pointer;
     inst.op.opcode = llvm::Opcode::Load;
     inst.op.trt.memoryAccess = traits;
+    return inst;
+}
+
+static Instruction parseBranch(ProcessingState* ps)
+{
+    TokenIr token = ps->lexer.FetchToken(IR::TokenKind::Opcode);
+    if (std::get<llvm::Opcode>(token.spec) != llvm::Opcode::Br)
+        IssueWarning(ps->log, token, "Expected br opcode");
+
+    Instruction inst{};
+    inst.op.opcode = llvm::Opcode::Br;
+
+    token = ps->lexer.PeekNextToken();
+    if (token.kind == IR::TokenKind::IntegerType)
+    {
+        const Type* conditionType = parseIntegerType(ps);
+        if (conditionType->bitSize != 1)
+            IssueWarning(ps->log, token, "Conditional branch condition must have type i1");
+
+        inst.dest = parseMemoryValue(ps);
+        ps->lexer.FetchToken(IR::TokenKind::Comma);
+        ps->lexer.FetchToken(IR::TokenKind::LabelType);
+        inst.src1 = parseMemoryValue(ps);
+        ps->lexer.FetchToken(IR::TokenKind::Comma);
+        ps->lexer.FetchToken(IR::TokenKind::LabelType);
+        inst.src2 = parseMemoryValue(ps);
+        return inst;
+    }
+
+    if (token.kind != IR::TokenKind::LabelType)
+        IssueWarning(ps->log, token, "Expected i1 condition or label type after br");
+
+    ps->lexer.GetNextToken();
+    inst.src1 = parseMemoryValue(ps);
     return inst;
 }
 
@@ -603,6 +636,8 @@ static Instruction parseInstruction(ProcessingState* ps)
         return parseStoreAccess(ps);
     case llvm::Opcode::Load:
         return parseLoadAccess(ps, dest);
+    case llvm::Opcode::Br:
+        return parseBranch(ps);
     case llvm::Opcode::Trunc:
     case llvm::Opcode::ZExt:
     case llvm::Opcode::SExt:
@@ -625,11 +660,28 @@ static void parseFunctionBody(ProcessingState* ps, FunctionGraph* fg)
     TokenIr token = ps->lexer.PeekNextToken();
     std::vector<Instruction> instVec;
     instVec.reserve(100);
-    while (token.kind == IR::TokenKind::LocalVariable)
+    CodeBlock* block = ps->targetModule->heap.allocate<CodeBlock>();
+    if(token.kind == IR::TokenKind::Label)
     {
-        instVec.push_back(parseInstruction(ps));
+        ps->lexer.GetNextToken();
+        block->name = token.tokenView;
+        token = ps->lexer.PeekNextToken();
+    }
+    else
+    {
+        block->name = ".block0";
     }
     
+    while (token.kind == IR::TokenKind::LocalVariable)
+    {
+        Instruction inst = parseInstruction(ps);
+        instVec.push_back(inst);
+        if(inst.op.opcode == llvm::Opcode::Br)
+        {
+            int x = 2;
+        }
+    }
+
 }
 
 static FunctionGraph parseFunctionGraph(ProcessingState* ps)

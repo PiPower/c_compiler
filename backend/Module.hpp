@@ -46,7 +46,6 @@ struct CastTraits
     uint16_t fastMathFlags;
 };
 
-
 struct Op
 {
     llvm::Opcode opcode;
@@ -70,6 +69,7 @@ struct Instruction
 
 struct CodeBlock
 {
+    std::string_view name;
     size_t instructionCount;
     Instruction* instArray;
 };
