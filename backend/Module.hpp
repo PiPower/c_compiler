@@ -30,6 +30,13 @@ struct OpTraits
     bool nsw;
 };
 
+struct MemoryAccessTraits
+{
+    const Type* type;
+    bool isVolatile;
+    size_t alignment;
+};
+
 
 struct Op
 {
@@ -38,6 +45,7 @@ struct Op
     {
         OpTraits op;
         AllocaTraits alloca;
+        MemoryAccessTraits memoryAccess;
     } trt;
     
 };

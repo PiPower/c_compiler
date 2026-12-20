@@ -1,7 +1,10 @@
 #include "Module.hpp"
 #include "LexerLlvm.hpp"
 #include "Llvm.hpp"
-#define IssueWarning(logger, tokenIr, errorMsg, ...) logger.IssueWarningImpl(tokenIr.offset, tokenIr.line, errorMsg __VA_OPT__(,) __VA_ARGS__); exit(-1);
+#define IssueWarning(logger, tokenIr, errorMsg, ...) do { \
+    logger.IssueWarningImpl(tokenIr.offset, tokenIr.line, errorMsg __VA_OPT__(,) __VA_ARGS__); \
+    exit(-1); \
+} while (false)
 
 struct ProcessingState
 {
@@ -325,12 +328,104 @@ static Instruction parseBinaryFloat(ProcessingState* ps, const std::string_view 
 
 };
 
+static std::string_view parseMemoryValue(ProcessingState* ps)
+{
+    TokenIr token = ps->lexer.GetNextToken();
+    if (token.kind == IR::TokenKind::LocalVariable ||
+        token.kind == IR::TokenKind::GlobalVariable ||
+        token.kind == IR::TokenKind::IntegerLiteral)
+        return token.tokenView;
+
+    IssueWarning(ps->log, token, "Expected a supported memory access value");
+}
+
+static MemoryAccessTraits parseMemoryAccessTraits(ProcessingState* ps)
+{
+    bool isVolatile = false;
+    TokenIr token = ps->lexer.PeekNextToken();
+    if (IsTokenKeyword(token, IR::Keyword::Volatile))
+    {
+        ps->lexer.GetNextToken();
+        isVolatile = true;
+    }
+
+    const Type* type = parseType(ps);
+    if (!type)
+    {
+        token = ps->lexer.PeekNextToken();
+        IssueWarning(ps->log, token, "Unsupported memory access type");
+    }
+
+    return MemoryAccessTraits{type, isVolatile, 0};
+}
+
+static size_t parseMemoryAccessAlignment(ProcessingState* ps)
+{
+    size_t alignment = 0;
+    if (ps->lexer.PeekNextToken().kind != IR::TokenKind::Comma)
+        return alignment;
+
+    ps->lexer.GetNextToken();
+    TokenIr token = ps->lexer.PeekNextToken();
+    if (!IsTokenKeyword(token, IR::Keyword::Align))
+        IssueWarning(ps->log, token, "Expected align after memory access comma");
+
+    ps->lexer.GetNextToken();
+    token = ps->lexer.FetchToken(IR::TokenKind::IntegerLiteral);
+    alignment = std::stoull(token.tokenView.data());
+    return alignment;
+}
+
+static Instruction parseStoreAccess(ProcessingState* ps)
+{
+    TokenIr token = ps->lexer.FetchToken(IR::TokenKind::Opcode);
+    if (std::get<llvm::Opcode>(token.spec) != llvm::Opcode::Store)
+        IssueWarning(ps->log, token, "Expected store opcode");
+
+    MemoryAccessTraits traits = parseMemoryAccessTraits(ps);
+    std::string_view value = parseMemoryValue(ps);
+    ps->lexer.FetchToken(IR::TokenKind::Comma);
+    token = ps->lexer.FetchToken(IR::TokenKind::PointerType);
+    (void)token;
+    std::string_view pointer = parseMemoryValue(ps);
+    traits.alignment = parseMemoryAccessAlignment(ps);
+
+    Instruction inst{};
+    inst.src1 = value;
+    inst.src2 = pointer;
+    inst.op.opcode = llvm::Opcode::Store;
+    inst.op.trt.memoryAccess = traits;
+    return inst;
+}
+
+static Instruction parseLoadAccess(ProcessingState* ps, const std::string_view dst)
+{
+    TokenIr token = ps->lexer.FetchToken(IR::TokenKind::Opcode);
+    if (std::get<llvm::Opcode>(token.spec) != llvm::Opcode::Load)
+        IssueWarning(ps->log, token, "Expected load opcode");
+
+    MemoryAccessTraits traits = parseMemoryAccessTraits(ps);
+    ps->lexer.FetchToken(IR::TokenKind::Comma);
+    token = ps->lexer.FetchToken(IR::TokenKind::PointerType);
+    (void)token;
+    std::string_view pointer = parseMemoryValue(ps);
+    traits.alignment = parseMemoryAccessAlignment(ps);
+
+    Instruction inst{};
+    inst.dest = dst;
+    inst.src1 = pointer;
+    inst.op.opcode = llvm::Opcode::Load;
+    inst.op.trt.memoryAccess = traits;
+    return inst;
+}
+
 static Instruction parseInstruction(ProcessingState* ps)
 {
     std::string_view dest = "";
-    TokenIr token = ps->lexer.GetNextToken();
+    TokenIr token = ps->lexer.PeekNextToken();
     if(token.kind == IR::TokenKind::LocalVariable)
     {
+        ps->lexer.GetNextToken();
         dest = token.tokenView;
         ps->lexer.ConsumeToken(IR::TokenKind::Equal);
         token = ps->lexer.PeekNextToken();
@@ -361,6 +456,10 @@ static Instruction parseInstruction(ProcessingState* ps)
     case llvm::Opcode::FDiv:
     case llvm::Opcode::FRem:
         return parseBinaryFloat(ps, dest);
+    case llvm::Opcode::Store:
+        return parseStoreAccess(ps);
+    case llvm::Opcode::Load:
+        return parseLoadAccess(ps, dest);
     default:
         printf("Unsupported opcode \n"); exit(-1);
         break;

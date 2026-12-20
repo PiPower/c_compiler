@@ -405,6 +405,13 @@ TokenIr LexerLlvm::KeywordToken()
         keywordSpan++;
     }
     token.tokenView = baseFile.substr(curr, keywordSpan);
+    if (token.tokenView == "ptr")
+    {
+        curr += keywordSpan;
+        offset += keywordSpan;
+        token.kind = IR::TokenKind::PointerType;
+        return token;
+    }
     if(token.tokenView == "i")
     {
         while (IsDigit(baseFile.at(curr + keywordSpan)))
