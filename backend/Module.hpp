@@ -37,6 +37,15 @@ struct MemoryAccessTraits
     size_t alignment;
 };
 
+struct CastTraits
+{
+    const Type* sourceType;
+    const Type* destinationType;
+    bool nuw;
+    bool nsw;
+    uint16_t fastMathFlags;
+};
+
 
 struct Op
 {
@@ -46,6 +55,7 @@ struct Op
         OpTraits op;
         AllocaTraits alloca;
         MemoryAccessTraits memoryAccess;
+        CastTraits cast;
     } trt;
     
 };

@@ -191,13 +191,54 @@ static const Type* parseIntegerType(ProcessingState* ps)
     return type;
 }
 
+static const Type* parseFloatType(ProcessingState* ps)
+{
+    TokenIr token = ps->lexer.GetNextToken();
+    auto& typesMap = ps->targetModule->types;
+    auto typeIter = typesMap.find(token.tokenView);
+    if (typeIter != typesMap.cend())
+        return typeIter->second;
+
+    size_t bitSize = 0;
+    switch (token.kind)
+    {
+    case IR::TokenKind::HalfType:
+    case IR::TokenKind::BFloatType: bitSize = 16; break;
+    case IR::TokenKind::FloatType: bitSize = 32; break;
+    case IR::TokenKind::DoubleType: bitSize = 64; break;
+    case IR::TokenKind::X86FP80Type: bitSize = 80; break;
+    case IR::TokenKind::FP128Type:
+    case IR::TokenKind::PPCFP128Type: bitSize = 128; break;
+    default:
+        IssueWarning(ps->log, token, "Expected a floating-point type");
+    }
+
+    Type* type = ps->targetModule->heap.allocate<Type>();
+    type->type = llvm::Type::Float;
+    type->bitSize = bitSize;
+    type->alignment = 1;
+    while (type->alignment < (bitSize + 7) / 8)
+        type->alignment <<= 1;
+    typesMap[token.tokenView] = type;
+    return type;
+}
+
 static const Type* parseType(ProcessingState* ps)
 {
     TokenIr token = ps->lexer.PeekNextToken();
 
     switch (token.kind)
     {
-    case IR::TokenKind::IntegerType: return parseIntegerType(ps);
+    case IR::TokenKind::IntegerType: 
+        return parseIntegerType(ps);
+    case IR::TokenKind::HalfType:
+    case IR::TokenKind::BFloatType:
+    case IR::TokenKind::FloatType:
+    case IR::TokenKind::DoubleType:
+    case IR::TokenKind::X86FP80Type:
+    case IR::TokenKind::FP128Type:
+    case IR::TokenKind::PPCFP128Type:
+        return parseFloatType(ps);
     default: return nullptr;
     }
 
@@ -419,6 +460,92 @@ static Instruction parseLoadAccess(ProcessingState* ps, const std::string_view d
     return inst;
 }
 
+static uint16_t getFastMathFlag(const TokenIr& token)
+{
+    if (!IsTokenKeyword(token))
+        return 0;
+
+    switch (std::get<IR::Keyword>(token.spec))
+    {
+    case IR::Keyword::Nnan: return 1u << 0;
+    case IR::Keyword::Ninf: return 1u << 1;
+    case IR::Keyword::Nsz: return 1u << 2;
+    case IR::Keyword::Arcp: return 1u << 3;
+    case IR::Keyword::Contract: return 1u << 4;
+    case IR::Keyword::Reassoc: return 1u << 5;
+    case IR::Keyword::Afn: return 1u << 6;
+    case IR::Keyword::Fast: return 0x7f;
+    default: return 0;
+    }
+}
+
+static Instruction parseCast(ProcessingState* ps, const std::string_view dst)
+{
+    TokenIr token = ps->lexer.FetchToken(IR::TokenKind::Opcode);
+    llvm::Opcode opcode = std::get<llvm::Opcode>(token.spec);
+    bool nuw = false;
+    bool nsw = false;
+    uint16_t fastMathFlags = 0;
+
+    if (opcode == llvm::Opcode::Trunc)
+    {
+        token = ps->lexer.PeekNextToken();
+        if (IsTokenKeyword(token, IR::Keyword::Nuw))
+        {
+            ps->lexer.GetNextToken();
+            nuw = true;
+        }
+        else if (IsTokenKeyword(token, IR::Keyword::Nsw))
+        {
+            ps->lexer.GetNextToken();
+            nsw = true;
+        }
+
+    }
+    else if (opcode == llvm::Opcode::FPTrunc || opcode == llvm::Opcode::FPExt)
+    {
+        uint16_t flag = getFastMathFlag(ps->lexer.PeekNextToken());
+        if (flag =! 0)
+        {
+            fastMathFlags |= flag;
+            ps->lexer.GetNextToken();
+        }
+    }
+
+    const Type* sourceType = parseType(ps);
+    if (!sourceType)
+    {
+        token = ps->lexer.PeekNextToken();
+        IssueWarning(ps->log, token, "Unsupported cast source type");
+    }
+
+    std::string_view source = parseMemoryValue(ps);
+    token = ps->lexer.PeekNextToken();
+    if (!IsTokenKeyword(token, IR::Keyword::To))
+        IssueWarning(ps->log, token, "Expected to in cast instruction");
+    ps->lexer.GetNextToken();
+
+    const Type* destinationType = parseType(ps);
+    if (!destinationType)
+    {
+        token = ps->lexer.PeekNextToken();
+        IssueWarning(ps->log, token, "Unsupported cast destination type");
+    }
+
+    Instruction inst{};
+    inst.dest = dst;
+    inst.src1 = source;
+    inst.op.opcode = opcode;
+    inst.op.trt.cast = CastTraits{
+        sourceType,
+        destinationType,
+        nuw,
+        nsw,
+        fastMathFlags
+    };
+    return inst;
+}
+
 static Instruction parseInstruction(ProcessingState* ps)
 {
     std::string_view dest = "";
@@ -460,6 +587,16 @@ static Instruction parseInstruction(ProcessingState* ps)
         return parseStoreAccess(ps);
     case llvm::Opcode::Load:
         return parseLoadAccess(ps, dest);
+    case llvm::Opcode::Trunc:
+    case llvm::Opcode::ZExt:
+    case llvm::Opcode::SExt:
+    case llvm::Opcode::FPTrunc:
+    case llvm::Opcode::FPExt:
+    case llvm::Opcode::FPToUI:
+    case llvm::Opcode::FPToSI:
+    case llvm::Opcode::UIToFP:
+    case llvm::Opcode::SIToFP:
+        return parseCast(ps, dest);
     default:
         printf("Unsupported opcode \n"); exit(-1);
         break;

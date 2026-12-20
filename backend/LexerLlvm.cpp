@@ -405,6 +405,28 @@ TokenIr LexerLlvm::KeywordToken()
         keywordSpan++;
     }
     token.tokenView = baseFile.substr(curr, keywordSpan);
+    if (baseFile.substr(curr, 8) == "x86_fp80" ||
+        baseFile.substr(curr, 8) == "ppc_fp128")
+    {
+        keywordSpan = 8;
+        token.tokenView = baseFile.substr(curr, keywordSpan);
+    }
+    if (token.tokenView == "half" || token.tokenView == "bfloat" ||
+        token.tokenView == "float" || token.tokenView == "double" ||
+        token.tokenView == "x86_fp80" || token.tokenView == "fp128" ||
+        token.tokenView == "ppc_fp128")
+    {
+        curr += keywordSpan;
+        offset += keywordSpan;
+        if (token.tokenView == "half") token.kind = IR::TokenKind::HalfType;
+        else if (token.tokenView == "bfloat") token.kind = IR::TokenKind::BFloatType;
+        else if (token.tokenView == "float") token.kind = IR::TokenKind::FloatType;
+        else if (token.tokenView == "double") token.kind = IR::TokenKind::DoubleType;
+        else if (token.tokenView == "x86_fp80") token.kind = IR::TokenKind::X86FP80Type;
+        else if (token.tokenView == "fp128") token.kind = IR::TokenKind::FP128Type;
+        else token.kind = IR::TokenKind::PPCFP128Type;
+        return token;
+    }
     if (token.tokenView == "ptr")
     {
         curr += keywordSpan;
