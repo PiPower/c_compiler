@@ -13,10 +13,23 @@ struct ProcessingState
 
 using ComponentLlvmExt = std::variant<std::monostate, Variable, FunctionGraph>;
 
+inline static bool IsTokenKeyword(const TokenIr& token, IR::Keyword kwd)
+{
+    return token.kind == IR::TokenKind::Keyword &&
+            std::holds_alternative<IR::Keyword>(token.spec) &&
+            std::get<0>(token.spec) == kwd;
+}
+
+inline static bool IsTokenKeyword(const TokenIr& token)
+{
+    return token.kind == IR::TokenKind::Keyword &&
+            std::holds_alternative<IR::Keyword>(token.spec);
+}
+
+
 static llvm::Linkage isLinkage(const TokenIr& token)
 {
-    if (token.kind != IR::TokenKind::Keyword || 
-        !std::holds_alternative<IR::Keyword>(token.spec))
+    if (!IsTokenKeyword(token))
         return llvm::Linkage::Unspecified;
 
     switch (std::get<IR::Keyword>(token.spec))
@@ -38,7 +51,7 @@ static llvm::Linkage isLinkage(const TokenIr& token)
 
 static llvm::PreemptionSpecifier isPreemptionSpecifier(const TokenIr& token)
 {
-    if (token.kind != IR::TokenKind::Keyword || !std::holds_alternative<IR::Keyword>(token.spec))
+    if (!IsTokenKeyword(token))
         return llvm::PreemptionSpecifier::Unspecified;
 
     switch (std::get<IR::Keyword>(token.spec))
@@ -51,7 +64,7 @@ static llvm::PreemptionSpecifier isPreemptionSpecifier(const TokenIr& token)
 
 static llvm::Visibility isVisibility(const TokenIr& token)
 {
-    if (token.kind != IR::TokenKind::Keyword || !std::holds_alternative<IR::Keyword>(token.spec))
+    if (!IsTokenKeyword(token))
         return llvm::Visibility::Unspecified;
 
     switch (std::get<IR::Keyword>(token.spec))
@@ -65,7 +78,7 @@ static llvm::Visibility isVisibility(const TokenIr& token)
 
 static llvm::DLLStorageClass isDLLStorageClass(const TokenIr& token)
 {
-    if (token.kind != IR::TokenKind::Keyword || !std::holds_alternative<IR::Keyword>(token.spec))
+    if (!IsTokenKeyword(token))
         return llvm::DLLStorageClass::Unspecified;
 
     switch (std::get<IR::Keyword>(token.spec))
@@ -78,7 +91,7 @@ static llvm::DLLStorageClass isDLLStorageClass(const TokenIr& token)
 
 static llvm::CallingConvention isCallingConvention(const TokenIr& token)
 {
-    if (token.kind != IR::TokenKind::Keyword || !std::holds_alternative<IR::Keyword>(token.spec))
+    if (!IsTokenKeyword(token))
         return llvm::CallingConvention::Unspecified;
 
     switch (std::get<IR::Keyword>(token.spec))
@@ -135,8 +148,7 @@ static llvm::CallingConvention isCallingConvention(const TokenIr& token)
 
 static llvm::ReturnAttribute isReturnAttribute(const TokenIr& token)
 {
-    if (token.kind != IR::TokenKind::Keyword || 
-        !std::holds_alternative<IR::Keyword>(token.spec))
+    if (!IsTokenKeyword(token))
         return llvm::ReturnAttribute::Unspecified;
 
     switch (std::get<IR::Keyword>(token.spec))
@@ -200,9 +212,7 @@ static Instruction parseAlloca(ProcessingState* ps, const std::string_view dst)
 
     bool inalloca = false;
     token = ps->lexer.PeekNextToken();
-    if (token.kind == IR::TokenKind::Keyword &&
-        std::holds_alternative<IR::Keyword>(token.spec) &&
-        std::get<IR::Keyword>(token.spec) == IR::Keyword::InAlloca)
+    if (IsTokenKeyword(token, IR::Keyword::InAlloca))
     {
         ps->lexer.GetNextToken();
         inalloca = true;
@@ -234,8 +244,7 @@ static Instruction parseAlloca(ProcessingState* ps, const std::string_view dst)
             continue;
         }
 
-        if (token.kind == IR::TokenKind::Keyword &&
-            std::holds_alternative<IR::Keyword>(token.spec))
+        if (IsTokenKeyword(token))
         {
             switch (std::get<IR::Keyword>(token.spec))
             {
@@ -272,16 +281,86 @@ static Instruction parseAlloca(ProcessingState* ps, const std::string_view dst)
     return inst;
 }
 
+static Instruction parseBinary(ProcessingState* ps, const std::string_view dst)
+{
+    llvm::Opcode opcode = std::get<1>(ps->lexer.FetchToken(IR::TokenKind::Opcode).spec);
+    bool nuw = false;
+    bool nsw = false;
+    TokenIr token = ps->lexer.PeekNextToken();
+    if(IsTokenKeyword(token, IR::Keyword::Nuw))
+    {
+        ps->lexer.GetNextToken();
+        nuw = true;
+        token = ps->lexer.PeekNextToken();
+    }
+
+    if(IsTokenKeyword(token, IR::Keyword::Nsw))
+    {
+        ps->lexer.GetNextToken();
+        nsw = true;
+        token = ps->lexer.PeekNextToken();
+    }
+
+    const Type* type = parseType(ps);
+    std::string_view src1 = ps->lexer.FetchToken(IR::TokenKind::LocalVariable).tokenView;
+    std::string_view src2 = ps->lexer.FetchToken(IR::TokenKind::LocalVariable).tokenView;
+
+    Instruction inst{};
+
+    inst.dest = dst;
+    inst.src1 = src1;
+    inst.src2 = src2;
+    inst.op.opcode = opcode;
+    inst.op.trt.op = OpTraits{
+                .type = type,
+                .nuw = nuw,
+                .nsw = nsw
+            };
+
+    return inst;
+};
+
+static Instruction parseBinaryFloat(ProcessingState* ps, const std::string_view dst)
+{
+
+};
+
 static Instruction parseInstruction(ProcessingState* ps)
 {
-    TokenIr token = ps->lexer.FetchToken(IR::TokenKind::LocalVariable);
-    std::string_view dest = token.tokenView;
-    ps->lexer.ConsumeToken(IR::TokenKind::Equal);
-    token = ps->lexer.PeekNextToken();
-
-    switch (std::get<1>(token.spec))
+    std::string_view dest = "";
+    TokenIr token = ps->lexer.GetNextToken();
+    if(token.kind == IR::TokenKind::LocalVariable)
     {
-    case llvm::Opcode::Alloca: return parseAlloca(ps, dest);
+        dest = token.tokenView;
+        ps->lexer.ConsumeToken(IR::TokenKind::Equal);
+        token = ps->lexer.PeekNextToken();
+    }
+
+    llvm::Opcode opcode = std::get<1>(token.spec);
+    switch (opcode)
+    {
+    case llvm::Opcode::Alloca: 
+        return parseAlloca(ps, dest);
+    case llvm::Opcode::Add:
+    case llvm::Opcode::Sub:
+    case llvm::Opcode::Mul:
+    case llvm::Opcode::UDiv:
+    case llvm::Opcode::SDiv:
+    case llvm::Opcode::URem:
+    case llvm::Opcode::SRem:
+    case llvm::Opcode::Shl:
+    case llvm::Opcode::LShr:
+    case llvm::Opcode::AShr:
+    case llvm::Opcode::And:
+    case llvm::Opcode::Or:
+    case llvm::Opcode::Xor:
+        return parseBinary(ps, dest);
+    case llvm::Opcode::FAdd:
+    case llvm::Opcode::FSub:
+    case llvm::Opcode::FMul:
+    case llvm::Opcode::FDiv:
+    case llvm::Opcode::FRem:
+        return parseBinaryFloat(ps, dest);
     default:
         printf("Unsupported opcode \n"); exit(-1);
         break;
@@ -388,8 +467,7 @@ static FunctionGraph parseFunctionGraph(ProcessingState* ps)
 static ComponentLlvmExt parseComponent(ProcessingState* ps)
 {
     TokenIr token = ps->lexer.PeekNextToken();
-    if(token.kind == IR::TokenKind::Keyword && 
-       std::get<0>(token.spec) == IR::Keyword::Define)
+    if (IsTokenKeyword(token, IR::Keyword::Define))
     {
         return parseFunctionGraph(ps);
     }

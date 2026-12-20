@@ -17,18 +17,26 @@ struct Type
 struct AllocaTraits
 {
     bool inalloca;
-    Type* type;
+    const Type* type;
     size_t elemCount;
     size_t alignment;
     size_t addrSpace;
+};
+
+struct OpTraits
+{
+    const Type* type; 
+    bool nuw;
+    bool nsw;
 };
 
 
 struct Op
 {
     llvm::Opcode opcode;
-    union OpTraits
+    union Traits
     {
+        OpTraits op;
         AllocaTraits alloca;
     } trt;
     
