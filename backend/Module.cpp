@@ -4,7 +4,7 @@
 #define IssueWarning(logger, tokenIr, errorMsg, ...) do { \
     logger.IssueWarningImpl(tokenIr.offset, tokenIr.line, errorMsg __VA_OPT__(,) __VA_ARGS__); \
     exit(-1); \
-} while (false)
+} while (false);
 
 struct ProcessingState
 {
@@ -15,6 +15,13 @@ struct ProcessingState
 
 
 using ComponentLlvmExt = std::variant<std::monostate, Variable, FunctionGraph>;
+
+inline static bool IsBinaryOperand(const TokenIr& token)
+{
+    return token.kind == IR::TokenKind::IntegerLiteral || 
+           token.kind == IR::TokenKind::LocalVariable || 
+           token.kind == IR::TokenKind::GlobalVariable;
+}
 
 inline static bool IsTokenKeyword(const TokenIr& token, IR::Keyword kwd)
 {
@@ -346,8 +353,17 @@ static Instruction parseBinary(ProcessingState* ps, const std::string_view dst)
     }
 
     const Type* type = parseType(ps);
-    std::string_view src1 = ps->lexer.FetchToken(IR::TokenKind::LocalVariable).tokenView;
-    std::string_view src2 = ps->lexer.FetchToken(IR::TokenKind::LocalVariable).tokenView;
+    TokenIr operand1 = ps->lexer.GetNextToken();
+    ps->lexer.ConsumeToken(IR::TokenKind::Comma);
+    TokenIr operand2 = ps->lexer.GetNextToken();
+    if(!IsBinaryOperand(operand1))
+        IssueWarning(ps->log, token, "This token cannot first operand in binary expressions");
+
+    if(!IsBinaryOperand(operand2))
+        IssueWarning(ps->log, token, "This token cannot first operand in binary expressions");
+
+    std::string_view src1 = operand1.tokenView;
+    std::string_view src2 = operand2.tokenView;
 
     Instruction inst{};
 
@@ -598,7 +614,7 @@ static Instruction parseInstruction(ProcessingState* ps)
     case llvm::Opcode::SIToFP:
         return parseCast(ps, dest);
     default:
-        printf("Unsupported opcode \n"); exit(-1);
+        IssueWarning(ps->log, token, "Unsupported opcode \n");
         break;
     }
     return {};
