@@ -356,6 +356,12 @@ TokenIr LexerLlvm::PeekNextToken()
     return tmp;
 }
 
+bool LexerLlvm::IsNextToken(IR::TokenKind kind)
+{
+    TokenIr token = PeekNextToken();
+    return token.kind == kind;
+}
+
 TokenIr LexerLlvm::Identifier()
 {
     TokenIr token;
@@ -394,19 +400,21 @@ leave:
 TokenIr LexerLlvm::KeywordToken()
 {
     TokenIr token;
+    token.kind = IR::TokenKind::Identifier;
     token.line = currLine;
     token.offset = offset;
 
     size_t keywordSpan = 1;
     while (curr + keywordSpan < baseFile.size() &&
-           (IsAlpha(baseFile.at(curr + keywordSpan)) || 
+           (IsDigit(baseFile.at(curr + keywordSpan)) ||
+            IsAlpha(baseFile.at(curr + keywordSpan)) || 
             baseFile.at(curr + keywordSpan) == '_') )
     {
         keywordSpan++;
     }
     token.tokenView = baseFile.substr(curr, keywordSpan);
-    if (baseFile.substr(curr, 8) == "x86_fp80" ||
-        baseFile.substr(curr, 8) == "ppc_fp128")
+    if (token.tokenView == "x86_fp80" ||
+        token.tokenView == "ppc_fp128")
     {
         keywordSpan = 8;
         token.tokenView = baseFile.substr(curr, keywordSpan);
@@ -441,12 +449,8 @@ TokenIr LexerLlvm::KeywordToken()
         token.kind = IR::TokenKind::LabelType;
         return token;
     }
-    if(token.tokenView == "i")
+    if(token.tokenView[0] == 'i')
     {
-        while (IsDigit(baseFile.at(curr + keywordSpan)))
-        {
-            keywordSpan++;
-        }
         token.tokenView = baseFile.substr(curr, keywordSpan);
         curr += keywordSpan;
         offset += keywordSpan;
@@ -472,9 +476,7 @@ TokenIr LexerLlvm::KeywordToken()
         return token;
     }
 
-    printf("Undefined token at line %u at offset %u \n", currLine, offset);
-    std::exit(-1);
-    return {};
+    return token;
 }
 
 TokenIr LexerLlvm::Constant()

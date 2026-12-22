@@ -1,6 +1,7 @@
 #include "Module.hpp"
 #include "LexerLlvm.hpp"
 #include "Llvm.hpp"
+#include <string.h>
 #define IssueWarning(logger, tokenIr, errorMsg, ...) do { \
     logger.IssueWarningImpl(tokenIr.offset, tokenIr.line, errorMsg __VA_OPT__(,) __VA_ARGS__); \
     exit(-1); \
@@ -382,7 +383,8 @@ static Instruction parseBinary(ProcessingState* ps, const std::string_view dst)
 
 static Instruction parseBinaryFloat(ProcessingState* ps, const std::string_view dst)
 {
-
+    IssueWarning(ps->log, ps->lexer.PeekNextToken(), "Binary float is not supported");
+    return {};
 };
 
 static std::string_view parseMemoryValue(ProcessingState* ps)
@@ -554,7 +556,7 @@ static Instruction parseCast(ProcessingState* ps, const std::string_view dst)
     else if (opcode == llvm::Opcode::FPTrunc || opcode == llvm::Opcode::FPExt)
     {
         uint16_t flag = getFastMathFlag(ps->lexer.PeekNextToken());
-        if (flag =! 0)
+        if (flag != 0)
         {
             fastMathFlags |= flag;
             ps->lexer.GetNextToken();
@@ -655,30 +657,43 @@ static Instruction parseInstruction(ProcessingState* ps)
     return {};
 }
 
+static void addCodeBlock(ProcessingState* ps, 
+                         FunctionGraph* fg, 
+                         const std::string_view& blockName,
+                         const std::vector<Instruction>& inst)
+{
+    CodeBlock* block = ps->targetModule->heap.allocate<CodeBlock>();
+    block->name = blockName;
+    block->instructionCount = inst.size();
+    block->instArray = ps->targetModule->heap.allocateArray<Instruction>(inst.size());
+    memcpy(block->instArray, inst.data(), sizeof(Instruction) * inst.size());
+
+    fg->codeBlocks.push_back(block);
+}
 static void parseFunctionBody(ProcessingState* ps, FunctionGraph* fg)
 {
     TokenIr token = ps->lexer.PeekNextToken();
     std::vector<Instruction> instVec;
     instVec.reserve(100);
-    CodeBlock* block = ps->targetModule->heap.allocate<CodeBlock>();
+    std::string_view blockName = ".block0";
     if(token.kind == IR::TokenKind::Label)
     {
         ps->lexer.GetNextToken();
-        block->name = token.tokenView;
+        blockName = token.tokenView;
         token = ps->lexer.PeekNextToken();
     }
-    else
-    {
-        block->name = ".block0";
-    }
-    
-    while (token.kind == IR::TokenKind::LocalVariable)
+
+    while (!ps->lexer.IsNextToken(IR::TokenKind::RBrace))
     {
         Instruction inst = parseInstruction(ps);
         instVec.push_back(inst);
-        if(inst.op.opcode == llvm::Opcode::Br)
+        if(ps->lexer.IsNextToken(IR::TokenKind::Identifier))
         {
-            int x = 2;
+            addCodeBlock(ps, fg, blockName, instVec);
+            instVec.clear();
+            token = ps->lexer.GetNextToken();
+            blockName = token.tokenView;
+            ps->lexer.ConsumeToken(IR::TokenKind::Colon);
         }
     }
 

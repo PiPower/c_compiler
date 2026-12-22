@@ -187,7 +187,6 @@ enum class Opcode : uint16_t
     Select,
     VAArg,
     LandingPad,
-
     // Terminators
     Ret,
     Br,

@@ -20,6 +20,7 @@ public:
     void Putback(TokenIr token);
     TokenIr GetNextToken();
     TokenIr PeekNextToken();
+    bool IsNextToken(IR::TokenKind kind);
     bool ConsumeToken(IR::TokenKind kind);
     TokenIr FetchToken(IR::TokenKind kind);
 private:

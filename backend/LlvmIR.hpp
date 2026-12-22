@@ -11,6 +11,7 @@ namespace IR
         EndOfFile,
         Error,
         Unused,
+        Identifier,
         // Punctuation
         DotDotDot,     
         Equal,          
