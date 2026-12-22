@@ -332,7 +332,21 @@ TokenIr LexerLlvm::GetNextTokenInternal()
     case '@':
     case '%':
         return Identifier();
-    case '0': case '1': case '2': case '3': case '4':
+    case '-':
+        if(curr + 1 >= baseFile.size() || !IsDigit(baseFile[curr + 1]))
+        {
+            printf("- is not supported character\n");
+            exit(-1);
+        }
+        return Constant();
+    case '0':
+        if (curr + 1 < baseFile.size() &&
+            (baseFile[curr + 1] == 'x' || baseFile[curr + 1] == 'X'))
+        {
+            return ConstatnFloat();
+        }
+        return Constant();
+    case '1': case '2': case '3': case '4':
     case '5': case '6': case '7': case '8': case '9':
         return Constant();
     default:
@@ -487,7 +501,7 @@ TokenIr LexerLlvm::KeywordToken()
 TokenIr LexerLlvm::Constant()
 {
     size_t span = 1;
-    while (IsDigit(baseFile.at(curr + span)))
+    while (curr + span < baseFile.size() && IsDigit(baseFile[curr + span]))
     {
         span++;
     }
@@ -502,6 +516,39 @@ TokenIr LexerLlvm::Constant()
     out.offset = offset;
     out.tokenView = baseFile.substr(curr, span);
     curr += span;
+    offset += span;
+    return out;
+}
+
+TokenIr LexerLlvm::ConstatnFloat()
+{
+    const size_t start = curr;
+    size_t span = 2; // 0x prefix
+    while (curr + span < baseFile.size())
+    {
+        const char c = baseFile[curr + span];
+        const bool isHexDigit = IsDigit(c) || 
+                                ('a' <= c && c <= 'f') || 
+                                ('A' <= c && c <= 'F');
+        if (!isHexDigit)
+        {
+            break;
+        }
+        span++;
+    }
+
+    if (span == 2)
+    {
+        return TokenIr{IR::TokenKind::Error, {}, baseFile.substr(start, span), currLine, offset};
+    }
+
+    TokenIr out{};
+    out.kind = IR::TokenKind::FloatLiteral;
+    out.line = currLine;
+    out.offset = offset;
+    out.tokenView = baseFile.substr(start, span);
+    curr += span;
+    offset += span;
     return out;
 }
 
@@ -521,6 +568,7 @@ TokenIr LexerLlvm::FetchToken(IR::TokenKind kind)
     if(token.kind != kind)
     {
         printf("Unexpected token has been fetched \n");
+        printf("Token position: line %u, offset %u\n", token.line, token.offset);
         exit(-1);
     }
     return token;

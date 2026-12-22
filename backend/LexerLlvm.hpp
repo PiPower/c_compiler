@@ -27,6 +27,7 @@ private:
     TokenIr Identifier();
     TokenIr KeywordToken();
     TokenIr Constant();
+    TokenIr ConstatnFloat();
     bool IsAlpha(const char &c);
     bool IsDigit(const char c);
     bool IsHorizontalWhiteSpace(char C);

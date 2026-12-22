@@ -81,7 +81,6 @@ namespace IR
         // Numeric literals
         IntegerLiteral,
         FloatLiteral,
-        FloatHexLiteral,
         APFloat,
         APSInt,
 

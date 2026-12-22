@@ -15,7 +15,7 @@ struct ProcessingState
 };
 
 
-using ComponentLlvmExt = std::variant<std::monostate, Variable, FunctionGraph>;
+using ComponentLlvm = std::variant<std::monostate, Variable, FunctionGraph>;
 
 inline static bool IsBinaryOperand(const TokenIr& token)
 {
@@ -407,7 +407,8 @@ static std::string_view parseMemoryValue(ProcessingState* ps)
     TokenIr token = ps->lexer.GetNextToken();
     if (token.kind == IR::TokenKind::LocalVariable ||
         token.kind == IR::TokenKind::GlobalVariable ||
-        token.kind == IR::TokenKind::IntegerLiteral)
+        token.kind == IR::TokenKind::IntegerLiteral ||
+        token.kind == IR::TokenKind::FloatLiteral)
         return token.tokenView;
     IssueWarning(ps->log, token, "Expected a supported memory access value");
 }
@@ -823,7 +824,7 @@ static FunctionGraph parseFunctionGraph(ProcessingState* ps)
     return graph;
 }
 
-static ComponentLlvmExt parseComponent(ProcessingState* ps)
+static ComponentLlvm parseComponent(ProcessingState* ps)
 {
     TokenIr token = ps->lexer.PeekNextToken();
     if (IsTokenKeyword(token, IR::Keyword::Define))
@@ -840,23 +841,20 @@ Module* loadModule(std::string_view ir)
 
     while (true)
     {
-        ComponentLlvmExt componentExt = parseComponent(&ps);
-        if(componentExt.index() == 0)
+        ComponentLlvm component = parseComponent(&ps);
+        if(std::holds_alternative<FunctionGraph>(component))
+        {
+            module->functions.push_back(std::get<2>(component));
+        }
+        else if(std::holds_alternative<Variable>(component))
+        {
+            module->variables.push_back(std::get<1>(component));
+        }
+        else
         {
             break;
         }
 
-        auto visitorLambda = [&](auto&& component)
-        {
-            using T = std::decay_t<decltype(component)>;
-
-            if constexpr (!std::is_same_v<T, std::monostate>)
-            {
-                module->components.emplace_back(std::forward<decltype(component)>(component));
-            }
-        };
-
-        std::visit(visitorLambda, std::move(componentExt));
     }
     
     return module;

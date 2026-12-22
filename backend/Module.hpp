@@ -88,11 +88,10 @@ struct Variable
     char placeholder;
 };
 
-using ComponentLlvm = std::variant<Variable, FunctionGraph>;
-
 struct Module
 {
-    std::vector<ComponentLlvm> components;
+    std::vector<FunctionGraph> functions;
+    std::vector<Variable> variables;
     std::unordered_map<std::string_view, Type*> types;
     PagedHeap heap;
 };
