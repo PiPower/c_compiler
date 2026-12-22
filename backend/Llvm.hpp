@@ -122,6 +122,7 @@ enum class ReturnAttribute : std::uint8_t
 enum class Type
 {
     Unspecified,
+    Void,
     Integer,
     Float,
     Struct

@@ -460,6 +460,11 @@ TokenIr LexerLlvm::KeywordToken()
 
     curr += keywordSpan;
     offset += keywordSpan;
+    if (token.tokenView == "void")
+    {
+        token.kind = IR::TokenKind::VoidType;
+        return token;
+    }
     auto iterKw = keywords.find(token.tokenView);
     if(iterKw != keywords.cend())
     {

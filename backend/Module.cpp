@@ -237,6 +237,21 @@ static const Type* parseType(ProcessingState* ps)
 
     switch (token.kind)
     {
+    case IR::TokenKind::VoidType:
+    {
+        token = ps->lexer.GetNextToken();
+        auto& typesMap = ps->targetModule->types;
+        auto typeIter = typesMap.find(token.tokenView);
+        if (typeIter != typesMap.cend())
+            return typeIter->second;
+
+        Type* type = ps->targetModule->heap.allocate<Type>();
+        type->type = llvm::Type::Void;
+        type->bitSize = 0;
+        type->alignment = 1;
+        typesMap[token.tokenView] = type;
+        return type;
+    }
     case IR::TokenKind::IntegerType: 
         return parseIntegerType(ps);
     case IR::TokenKind::HalfType:
@@ -511,6 +526,26 @@ static Instruction parseBranch(ProcessingState* ps)
     return inst;
 }
 
+static Instruction parseReturn(ProcessingState* ps)
+{
+    TokenIr token = ps->lexer.FetchToken(IR::TokenKind::Opcode);
+    if (std::get<llvm::Opcode>(token.spec) != llvm::Opcode::Ret)
+        IssueWarning(ps->log, token, "Expected ret opcode");
+
+    Instruction inst{};
+    inst.op.opcode = llvm::Opcode::Ret;
+
+    const Type* returnType = parseType(ps);
+    if (!returnType)
+        IssueWarning(ps->log, token, "Expected return type or void after ret");
+    if (returnType->type == llvm::Type::Void)
+        return inst;
+
+    inst.op.trt.op.type = returnType;
+    inst.src1 = parseMemoryValue(ps);
+    return inst;
+}
+
 static uint16_t getFastMathFlag(const TokenIr& token)
 {
     if (!IsTokenKeyword(token))
@@ -640,6 +675,8 @@ static Instruction parseInstruction(ProcessingState* ps)
         return parseLoadAccess(ps, dest);
     case llvm::Opcode::Br:
         return parseBranch(ps);
+    case llvm::Opcode::Ret:
+        return parseReturn(ps);
     case llvm::Opcode::Trunc:
     case llvm::Opcode::ZExt:
     case llvm::Opcode::SExt:
@@ -696,6 +733,9 @@ static void parseFunctionBody(ProcessingState* ps, FunctionGraph* fg)
             ps->lexer.ConsumeToken(IR::TokenKind::Colon);
         }
     }
+
+    if (!instVec.empty())
+        addCodeBlock(ps, fg, blockName, instVec);
 
 }
 
