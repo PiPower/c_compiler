@@ -46,25 +46,21 @@ struct CastTraits
     uint16_t fastMathFlags;
 };
 
-struct Op
+union Traits
 {
-    llvm::Opcode opcode;
-    union Traits
-    {
-        OpTraits op;
-        AllocaTraits alloca;
-        MemoryAccessTraits memoryAccess;
-        CastTraits cast;
-    } trt;
-    
+    OpTraits op;
+    AllocaTraits alloca;
+    MemoryAccessTraits memoryAccess;
+    CastTraits cast;
 };
 
 struct Instruction
 {
+    llvm::Opcode opcode;
     std::string_view dest;
     std::string_view src1;
     std::string_view src2;
-    Op op;
+    Traits trt;
 };
 
 struct CodeBlock

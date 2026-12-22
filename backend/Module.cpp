@@ -337,8 +337,8 @@ static Instruction parseAlloca(ProcessingState* ps, const std::string_view dst)
 
     Instruction inst{};
     inst.dest = dst;
-    inst.op.opcode = llvm::Opcode::Alloca;
-    inst.op.trt.alloca = AllocaTraits{
+    inst.opcode = llvm::Opcode::Alloca;
+    inst.trt.alloca = AllocaTraits{
         inalloca,
         const_cast<Type*>(allocatedType),
         elemCount,
@@ -386,8 +386,8 @@ static Instruction parseBinary(ProcessingState* ps, const std::string_view dst)
     inst.dest = dst;
     inst.src1 = src1;
     inst.src2 = src2;
-    inst.op.opcode = opcode;
-    inst.op.trt.op = OpTraits{
+    inst.opcode = opcode;
+    inst.trt.op = OpTraits{
                 .type = type,
                 .nuw = nuw,
                 .nsw = nsw
@@ -466,8 +466,8 @@ static Instruction parseStoreAccess(ProcessingState* ps)
     Instruction inst{};
     inst.src1 = value;
     inst.src2 = pointer;
-    inst.op.opcode = llvm::Opcode::Store;
-    inst.op.trt.memoryAccess = traits;
+    inst.opcode = llvm::Opcode::Store;
+    inst.trt.memoryAccess = traits;
     return inst;
 }
 
@@ -487,8 +487,8 @@ static Instruction parseLoadAccess(ProcessingState* ps, const std::string_view d
     Instruction inst{};
     inst.dest = dst;
     inst.src1 = pointer;
-    inst.op.opcode = llvm::Opcode::Load;
-    inst.op.trt.memoryAccess = traits;
+    inst.opcode = llvm::Opcode::Load;
+    inst.trt.memoryAccess = traits;
     return inst;
 }
 
@@ -499,7 +499,7 @@ static Instruction parseBranch(ProcessingState* ps)
         IssueWarning(ps->log, token, "Expected br opcode");
 
     Instruction inst{};
-    inst.op.opcode = llvm::Opcode::Br;
+    inst.opcode = llvm::Opcode::Br;
 
     token = ps->lexer.PeekNextToken();
     if (token.kind == IR::TokenKind::IntegerType)
@@ -533,7 +533,7 @@ static Instruction parseReturn(ProcessingState* ps)
         IssueWarning(ps->log, token, "Expected ret opcode");
 
     Instruction inst{};
-    inst.op.opcode = llvm::Opcode::Ret;
+    inst.opcode = llvm::Opcode::Ret;
 
     const Type* returnType = parseType(ps);
     if (!returnType)
@@ -541,7 +541,7 @@ static Instruction parseReturn(ProcessingState* ps)
     if (returnType->type == llvm::Type::Void)
         return inst;
 
-    inst.op.trt.op.type = returnType;
+    inst.trt.op.type = returnType;
     inst.src1 = parseMemoryValue(ps);
     return inst;
 }
@@ -621,8 +621,8 @@ static Instruction parseCast(ProcessingState* ps, const std::string_view dst)
     Instruction inst{};
     inst.dest = dst;
     inst.src1 = source;
-    inst.op.opcode = opcode;
-    inst.op.trt.cast = CastTraits{
+    inst.opcode = opcode;
+    inst.trt.cast = CastTraits{
         sourceType,
         destinationType,
         nuw,
