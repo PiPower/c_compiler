@@ -95,6 +95,7 @@ struct Module
     std::vector<Variable> variables;
     std::unordered_map<std::string_view, Type*> types;
     PagedHeap heap;
+    std::string_view sourceView;
 };
 
 Module* loadModule(std::string_view ir);

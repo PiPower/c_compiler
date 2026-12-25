@@ -343,7 +343,7 @@ TokenIr LexerLlvm::GetNextTokenInternal()
         if (curr + 1 < baseFile.size() &&
             (baseFile[curr + 1] == 'x' || baseFile[curr + 1] == 'X'))
         {
-            return ConstatnFloat();
+            return ConstantFloat();
         }
         return Constant();
     case '1': case '2': case '3': case '4':
@@ -520,10 +520,15 @@ TokenIr LexerLlvm::Constant()
     return out;
 }
 
-TokenIr LexerLlvm::ConstatnFloat()
+TokenIr LexerLlvm::ConstantFloat()
 {
     const size_t start = curr;
     size_t span = 2; // 0x prefix
+    if(curr + span < baseFile.size() &&
+       (baseFile[curr + span] == 'K' || baseFile[curr + span] == 'k' ) )
+    {
+        span++; // 0xK prefix
+    }
     while (curr + span < baseFile.size())
     {
         const char c = baseFile[curr + span];
