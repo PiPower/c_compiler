@@ -37,6 +37,24 @@ inline static bool IsTokenKeyword(const TokenIr& token)
             std::holds_alternative<IR::Keyword>(token.spec);
 }
 
+static uint16_t getFastMathFlag(const TokenIr& token)
+{
+    if (!IsTokenKeyword(token))
+        return 0;
+
+    switch (std::get<IR::Keyword>(token.spec))
+    {
+    case IR::Keyword::Nnan: return 1u << 0;
+    case IR::Keyword::Ninf: return 1u << 1;
+    case IR::Keyword::Nsz: return 1u << 2;
+    case IR::Keyword::Arcp: return 1u << 3;
+    case IR::Keyword::Contract: return 1u << 4;
+    case IR::Keyword::Reassoc: return 1u << 5;
+    case IR::Keyword::Afn: return 1u << 6;
+    case IR::Keyword::Fast: return 0x7f;
+    default: return 0;
+    }
+}
 
 static llvm::Linkage isLinkage(const TokenIr& token)
 {
@@ -373,10 +391,10 @@ static Instruction parseBinary(ProcessingState* ps, const std::string_view dst)
     ps->lexer.ConsumeToken(IR::TokenKind::Comma);
     TokenIr operand2 = ps->lexer.GetNextToken();
     if(!IsBinaryOperand(operand1))
-        IssueWarning(ps->log, token, "This token cannot first operand in binary expressions");
+        IssueWarning(ps->log, operand1, "This token cannot first operand in binary expressions");
 
     if(!IsBinaryOperand(operand2))
-        IssueWarning(ps->log, token, "This token cannot first operand in binary expressions");
+        IssueWarning(ps->log, operand2, "This token cannot first operand in binary expressions");
 
     std::string_view src1 = operand1.tokenView;
     std::string_view src2 = operand2.tokenView;
@@ -398,8 +416,43 @@ static Instruction parseBinary(ProcessingState* ps, const std::string_view dst)
 
 static Instruction parseBinaryFloat(ProcessingState* ps, const std::string_view dst)
 {
-    IssueWarning(ps->log, ps->lexer.PeekNextToken(), "Binary float is not supported");
-    return {};
+    llvm::Opcode opcode = std::get<1>(ps->lexer.FetchToken(IR::TokenKind::Opcode).spec);
+
+    uint16_t fastMathFlags = 0;
+    uint16_t flag = 0;
+    while (flag = getFastMathFlag(ps->lexer.PeekNextToken()))
+    {
+        fastMathFlags |= flag;
+        ps->lexer.GetNextToken();
+    }
+
+    const Type* type = parseType(ps);
+
+    TokenIr operand1 = ps->lexer.GetNextToken();
+    ps->lexer.ConsumeToken(IR::TokenKind::Comma);
+    TokenIr operand2 = ps->lexer.GetNextToken();
+    if(!IsBinaryOperand(operand1))
+        IssueWarning(ps->log, operand1, "This token cannot first operand in binary expressions");
+
+    if(!IsBinaryOperand(operand2))
+        IssueWarning(ps->log, operand2, "This token cannot first operand in binary expressions");
+
+    std::string_view src1 = operand1.tokenView;
+    std::string_view src2 = operand2.tokenView;
+
+
+    Instruction inst{};
+
+    inst.dest = dst;
+    inst.src1 = src1;
+    inst.src2 = src2;
+    inst.opcode = opcode;
+    inst.trt.op = OpTraits{
+                .type = type,
+                .fastMathFlags = fastMathFlags
+            };
+
+    return inst;
 };
 
 static std::string_view parseMemoryValue(ProcessingState* ps)
@@ -545,25 +598,6 @@ static Instruction parseReturn(ProcessingState* ps)
     inst.trt.op.type = returnType;
     inst.src1 = parseMemoryValue(ps);
     return inst;
-}
-
-static uint16_t getFastMathFlag(const TokenIr& token)
-{
-    if (!IsTokenKeyword(token))
-        return 0;
-
-    switch (std::get<IR::Keyword>(token.spec))
-    {
-    case IR::Keyword::Nnan: return 1u << 0;
-    case IR::Keyword::Ninf: return 1u << 1;
-    case IR::Keyword::Nsz: return 1u << 2;
-    case IR::Keyword::Arcp: return 1u << 3;
-    case IR::Keyword::Contract: return 1u << 4;
-    case IR::Keyword::Reassoc: return 1u << 5;
-    case IR::Keyword::Afn: return 1u << 6;
-    case IR::Keyword::Fast: return 0x7f;
-    default: return 0;
-    }
 }
 
 static Instruction parseCast(ProcessingState* ps, const std::string_view dst)

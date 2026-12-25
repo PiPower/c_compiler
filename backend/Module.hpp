@@ -26,6 +26,7 @@ struct AllocaTraits
 struct OpTraits
 {
     const Type* type; 
+    uint16_t fastMathFlags;
     bool nuw;
     bool nsw;
 };
