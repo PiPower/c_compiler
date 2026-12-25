@@ -420,7 +420,7 @@ static Instruction parseBinaryFloat(ProcessingState* ps, const std::string_view 
 
     uint16_t fastMathFlags = 0;
     uint16_t flag = 0;
-    while (flag = getFastMathFlag(ps->lexer.PeekNextToken()))
+    while ((flag = getFastMathFlag(ps->lexer.PeekNextToken())))
     {
         fastMathFlags |= flag;
         ps->lexer.GetNextToken();
@@ -509,10 +509,6 @@ static Instruction parseStoreAccess(ProcessingState* ps)
     if (std::get<llvm::Opcode>(token.spec) != llvm::Opcode::Store)
         IssueWarning(ps->log, token, "Expected store opcode");
 
-    if(token.line == 713)
-    {
-        int x = 2;
-    }
     MemoryAccessTraits traits = parseMemoryAccessTraits(ps);
     std::string_view value = parseMemoryValue(ps);
     ps->lexer.FetchToken(IR::TokenKind::Comma);
@@ -869,6 +865,8 @@ static ComponentLlvm parseComponent(ProcessingState* ps)
     {
         return parseFunctionGraph(ps);
     }
+    IssueWarning(ps->log, token, "Unsupported component");
+    return {};
 }
 
 
@@ -877,7 +875,7 @@ Module* loadModule(std::string_view ir)
     Module* module = new Module{
                     .heap = PagedHeap(10), 
                     .sourceView = ir};
-                    
+
     ProcessingState ps{module, LexerLlvm{ir}, Logger(nullptr, "LlvmModule")};
 
     while (true)
@@ -895,7 +893,6 @@ Module* loadModule(std::string_view ir)
         {
             break;
         }
-
     }
     
     return module;
