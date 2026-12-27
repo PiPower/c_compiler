@@ -302,6 +302,29 @@ TokenIr LexerLlvm::GetNextTokenInternal()
 
     switch (C)
     {
+    case '"':
+    {
+        const size_t start = curr + 1;
+        size_t end = start;
+        while (end < baseFile.size())
+        {
+            if (baseFile[end] == '"' && (end == start || baseFile[end - 1] != '\\'))
+                break;
+            end++;
+        }
+        if (end == baseFile.size())
+        {
+            printf("Unterminated string constant\n");
+            exit(-1);
+        }
+        TokenIr token{IR::TokenKind::StringConstant};
+        token.tokenView = baseFile.substr(start, end - start);
+        token.line = currLine;
+        token.offset = offset;
+        offset += static_cast<uint32_t>(end - curr + 1);
+        curr = end + 1;
+        return token;
+    }
     case '.':
         if (baseFile.substr(curr, 3) == "...")
         {

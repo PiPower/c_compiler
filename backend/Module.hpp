@@ -4,6 +4,7 @@
 #include <unordered_map>
 #include <string_view>
 #include "Llvm.hpp"
+#include <unordered_set>
 #include "../utils/PagedHeap.hpp"
 #include "../utils/Logger.hpp"
 
@@ -89,10 +90,19 @@ struct Variable
     char placeholder;
 };
 
+struct Attributtes
+{
+    size_t attrIdx;
+    std::unordered_map<std::string_view, std::string_view> values;
+    std::unordered_set<std::string_view> opts;
+};
+
+
 struct Module
 {
     std::vector<FunctionGraph> functions;
     std::vector<Variable> variables;
+    std::vector<Attributtes> attrs;
     std::unordered_map<std::string_view, Type*> types;
     PagedHeap heap;
     std::string_view sourceView;

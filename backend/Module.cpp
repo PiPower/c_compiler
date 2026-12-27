@@ -15,7 +15,7 @@ struct ProcessingState
 };
 
 
-using ComponentLlvm = std::variant<std::monostate, Variable, FunctionGraph>;
+using ComponentLlvm = std::variant<std::monostate, Variable, FunctionGraph, Attributtes>;
 
 inline static bool IsBinaryOperand(const TokenIr& token)
 {
@@ -858,12 +858,78 @@ static FunctionGraph parseFunctionGraph(ProcessingState* ps)
     return graph;
 }
 
+static Attributtes parseAttributes(ProcessingState* ps)
+{
+    TokenIr token = ps->lexer.GetNextToken(); // attributes
+    token = ps->lexer.GetNextToken();
+    if (token.kind != IR::TokenKind::Hash)
+        IssueWarning(ps->log, token, "Expected attribute group index");
+
+    token = ps->lexer.GetNextToken();
+    if (token.kind != IR::TokenKind::IntegerLiteral)
+        IssueWarning(ps->log, token, "Expected integer attribute group index");
+
+    Attributtes attrs{};
+    try
+    {
+        attrs.attrIdx = std::stoull(std::string(token.tokenView));
+    }
+    catch (...)
+    {
+        IssueWarning(ps->log, token, "Invalid attribute group index");
+    }
+
+    token = ps->lexer.GetNextToken();
+    if (token.kind != IR::TokenKind::Equal)
+        IssueWarning(ps->log, token, "Expected '=' after attribute group index");
+    token = ps->lexer.GetNextToken();
+    if (token.kind != IR::TokenKind::LBrace)
+        IssueWarning(ps->log, token, "Expected '{' before attribute group contents");
+
+    while (true)
+    {
+        token = ps->lexer.GetNextToken();
+        if (token.kind == IR::TokenKind::RBrace)
+            break;
+        if (token.kind == IR::TokenKind::EndOfFile)
+            IssueWarning(ps->log, token, "Unterminated attribute group");
+
+        if (token.kind != IR::TokenKind::Keyword &&
+            token.kind != IR::TokenKind::Identifier &&
+            token.kind != IR::TokenKind::StringConstant)
+            IssueWarning(ps->log, token, "Expected attribute name");
+
+        const std::string_view key = token.tokenView;
+        TokenIr separator = ps->lexer.GetNextToken();
+        if (separator.kind == IR::TokenKind::Equal)
+        {
+            TokenIr value = ps->lexer.GetNextToken();
+            if (value.kind != IR::TokenKind::Keyword &&
+                value.kind != IR::TokenKind::Identifier &&
+                value.kind != IR::TokenKind::IntegerLiteral &&
+                value.kind != IR::TokenKind::StringConstant)
+                IssueWarning(ps->log, value, "Expected attribute value");
+            attrs.values.insert_or_assign(key, value.tokenView);
+        }
+        else
+        {
+            attrs.opts.emplace(key);
+            ps->lexer.Putback(separator);
+        }
+    }
+    return attrs;
+}
+
 static ComponentLlvm parseComponent(ProcessingState* ps)
 {
     TokenIr token = ps->lexer.PeekNextToken();
     if (IsTokenKeyword(token, IR::Keyword::Define))
     {
         return parseFunctionGraph(ps);
+    }
+    else if(IsTokenKeyword(token, IR::Keyword::Attributes))
+    {
+        return parseAttributes(ps);
     }
     IssueWarning(ps->log, token, "Unsupported component");
     return {};
@@ -878,7 +944,7 @@ Module* loadModule(std::string_view ir)
 
     ProcessingState ps{module, LexerLlvm{ir}, Logger(nullptr, "LlvmModule")};
 
-    while (true)
+    while (!ps.lexer.IsNextToken(IR::TokenKind::EndOfFile))
     {
         ComponentLlvm component = parseComponent(&ps);
         if(std::holds_alternative<FunctionGraph>(component))
@@ -888,6 +954,10 @@ Module* loadModule(std::string_view ir)
         else if(std::holds_alternative<Variable>(component))
         {
             module->variables.push_back(std::get<1>(component));
+        }
+        else if(std::holds_alternative<Attributtes>(component))
+        {
+            module->attrs.push_back(std::get<Attributtes>(component));
         }
         else
         {
