@@ -86,6 +86,7 @@ bool LinearAllocator::allocateChunk(uint64_t requiredBytes)
 
     basePtrs.push_back(static_cast<char*>(mapping));
     mappedSizes.push_back(chunkSize);
+    usedBytes = 0;
     return true;
 }
 

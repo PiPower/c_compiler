@@ -39,7 +39,42 @@ public:
             {
                 return nullptr;
             }
-            usedBytes = 0;
+        }
+
+        elementSize = sizeof(Type);
+        elementAlignment = alignof(Type);
+        arrayActive = true;
+        void* element = allocateElement(sizeof(Type), alignof(Type));
+        if (!element)
+        {
+            arrayActive = false;
+        }
+        return element ? new (element) Type : nullptr;
+    }
+
+    template <typename Type>
+    inline Type* startArrayPreallocated(uint64_t expectedSize)
+    {
+        if (arrayActive)
+        {
+            return nullptr;
+        }
+
+        const uint64_t remainder = usedBytes % alignof(Type);
+        const uint64_t padding = remainder == 0 ? 0 : alignof(Type) - remainder;
+        const uint64_t reserveCount = expectedSize == 0 ? 1 : expectedSize;
+        if (usedBytes > UINT64_MAX - padding ||
+            reserveCount > (UINT64_MAX - usedBytes - padding) / sizeof(Type))
+        {
+            return nullptr;
+        }
+        const uint64_t expectedEnd = usedBytes + padding + reserveCount * sizeof(Type);
+        if (!ensureCapacity(expectedEnd - usedBytes))
+        {
+            if (!allocateChunk(reserveCount * sizeof(Type)))
+            {
+                return nullptr;
+            }
         }
 
         elementSize = sizeof(Type);

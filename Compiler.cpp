@@ -8,6 +8,7 @@
 #include "backend/Module.hpp"
 #include <sys/stat.h>
 #include <fcntl.h>
+#include "backend/CodegenAmd64.hpp"
 #include <sys/mman.h>
 #define EXIT_ON_NONZERO(expr, msg) if(expr < 0){printf(msg); exit(-1);}
 using namespace std;
@@ -121,6 +122,7 @@ void Compiler::Compile()
         std::string_view irView((const char*)llvmIr, st.st_size);
        
         Module* module = loadModule(irView);
+        Amd64::AssmBuffer buff = GenerateVirtualAmd64(module);
 
         close(fd);
         munmap(llvmIr, (size_t)st.st_size);
