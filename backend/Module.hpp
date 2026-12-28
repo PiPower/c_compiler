@@ -8,11 +8,14 @@
 #include "../utils/PagedHeap.hpp"
 #include "../utils/Logger.hpp"
 
+namespace llvm
+{
+
 struct Type
 {
     size_t bitSize;
     uint32_t alignment;
-    llvm::Type type;
+    llvm::TypeSpec type;
 };
 
 struct AllocaTraits
@@ -109,3 +112,5 @@ struct Module
 };
 
 Module* loadModule(std::string_view ir);
+
+}

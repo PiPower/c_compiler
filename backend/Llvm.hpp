@@ -119,7 +119,7 @@ enum class ReturnAttribute : std::uint8_t
     DereferenceableOrNull
 };
 
-enum class Type
+enum class TypeSpec
 {
     Unspecified,
     Void,
@@ -128,7 +128,7 @@ enum class Type
     Struct
 };
 
-enum class Instruction : std::uint8_t
+enum class Preemption : std::uint8_t
 {
     Unspecified,
     DSOPreemptable,

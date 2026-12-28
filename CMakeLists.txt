@@ -18,6 +18,7 @@ add_library(backend STATIC ${backendSources})
 add_executable(c_compiler main.cpp Compiler.cpp SymbolTable.cpp)
 target_compile_options(c_compiler PRIVATE -Wno-psabi)
 
+target_link_libraries(backend PUBLIC utils)
 target_link_libraries(c_compiler PUBLIC frontend)
 target_link_libraries(c_compiler PUBLIC utils)
 target_link_libraries(c_compiler PUBLIC backend)

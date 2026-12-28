@@ -1,54 +1,37 @@
 #pragma once
+#include <unordered_map>
+#include <string_view>
+#include <stdint.h>
 
 namespace Amd64
 {
 
-struct CPU
+struct Register
 {
-    
+    uint64_t regId;
+    uint8_t bitSize;
 };
 
-enum RegisterId
+class CPU
 {
-    // 64-bit
-    RAX, RCX, RDX, RBX,
-    RSP, RBP, RSI, RDI,
-    R8, R9, R10, R11,
-    R12, R13, R14, R15,
+public:
+    CPU();
+    void Alloca(
+        std::string_view idx,
+        uint32_t alignment,
+        uint32_t size);
+private:
+    struct StackEntry
+    {
+        uint32_t alignment;
+        uint32_t size;
+        uint32_t offset;
+    };
 
-    REG_UNKNOWN
+    std::unordered_map<std::string_view, Register> registerContent;
+    std::unordered_map<std::string_view, StackEntry> stackContent;
+    uint64_t stackSize; 
 };
 
-enum Opcode : uint16_t
-{
-    // Data movement
-    MOV, MOVABS, MOVSX, MOVSXD, MOVZX, LEA, XCHG, BSWAP, CMOV,
-
-    // Stack operations
-    PUSH, POP, PUSHF, POPF,
-
-    // Arithmetic
-    ADD, ADC, SUB, SBB, INC, DEC, MUL, IMUL, DIV, IDIV, NEG, CMP, TEST,
-
-    // Logical operations
-    AND, OR, XOR, NOT,
-
-    // Bitwise shifts and rotations
-    SHL, SHR, SAR, SAL, ROL, ROR, RCL, RCR,
-
-    // Conditional jumps
-    JE, JNE, JZ, JNZ, JA, JAE, JB, JBE, JG, JGE, JL, JLE,
-    JC, JNC, JO, JNO, JS, JNS, JP, JNP,
-
-    // Control flow
-    JMP, CALL, RET, RETF, SYSCALL, SYSRET, INT, INT3, UD2,
-
-    // Conditional operations
-    SETE, SETNE, SETZ, SETNZ, SETA, SETAE, SETB, SETBE,
-    SETG, SETGE, SETL, SETLE,
-
-    // Unknown / invalid
-    UNKNOWN
-};
 
 };

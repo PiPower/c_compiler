@@ -121,7 +121,7 @@ void Compiler::Compile()
         void* llvmIr = mmap(nullptr, (size_t)st.st_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
         std::string_view irView((const char*)llvmIr, st.st_size);
        
-        Module* module = loadModule(irView);
+        llvm::Module* module = llvm::loadModule(irView);
         Amd64::AssmBuffer buff = GenerateVirtualAmd64(module);
 
         close(fd);

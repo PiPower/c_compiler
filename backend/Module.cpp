@@ -7,6 +7,9 @@
     exit(-1); \
 } while (false);
 
+namespace llvm
+{
+
 struct ProcessingState
 {
     Module* targetModule;
@@ -207,7 +210,7 @@ static const Type* parseIntegerType(ProcessingState* ps)
     }
 
     Type* type = ps->targetModule->heap.allocate<Type>();
-    type->type = llvm::Type::Integer;
+    type->type = llvm::TypeSpec::Integer;
     type->bitSize = std::stoi(token.tokenView.data() + 1 );
     type->alignment = 1;
     while (type->alignment < (type->bitSize + 7)/8)
@@ -240,7 +243,7 @@ static const Type* parseFloatType(ProcessingState* ps)
     }
 
     Type* type = ps->targetModule->heap.allocate<Type>();
-    type->type = llvm::Type::Float;
+    type->type = llvm::TypeSpec::Float;
     type->bitSize = bitSize;
     type->alignment = 1;
     while (type->alignment < (bitSize + 7) / 8)
@@ -264,7 +267,7 @@ static const Type* parseType(ProcessingState* ps)
             return typeIter->second;
 
         Type* type = ps->targetModule->heap.allocate<Type>();
-        type->type = llvm::Type::Void;
+        type->type = llvm::TypeSpec::Void;
         type->bitSize = 0;
         type->alignment = 1;
         typesMap[token.tokenView] = type;
@@ -592,7 +595,7 @@ static Instruction parseReturn(ProcessingState* ps)
     const Type* returnType = parseType(ps);
     if (!returnType)
         IssueWarning(ps->log, token, "Expected return type or void after ret");
-    if (returnType->type == llvm::Type::Void)
+    if (returnType->type == llvm::TypeSpec::Void)
         return inst;
 
     inst.trt.op.type = returnType;
@@ -966,4 +969,7 @@ Module* loadModule(std::string_view ir)
     }
     
     return module;
+}
+
+
 }
