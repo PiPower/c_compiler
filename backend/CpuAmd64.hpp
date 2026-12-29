@@ -8,12 +8,6 @@
 namespace Amd64
 {
 
-struct Register
-{
-    uint64_t regId;
-    uint8_t bitSize;
-};
-
 struct MemoryDesc
 {
     uint32_t alignment;
@@ -21,8 +15,25 @@ struct MemoryDesc
     const llvm::Type* type;
 };
 
+struct Register
+{
+    uint64_t regId;
+    uint8_t bitSize;
+};
 
-typedef std::variant<Register, MemoryDesc> Operand;
+struct StackDesc
+{
+    std::string_view name;
+    MemoryDesc mem;
+};
+
+struct Immidiate
+{
+    std::string_view value;
+};
+
+typedef std::variant<Register, StackDesc, Immidiate> Operand;
+typedef std::variant<Register, MemoryDesc> CpuLocation;
 
 class CPU
 {
@@ -33,7 +44,7 @@ public:
         const MemoryDesc& memDesc);
 
     void BuildStack();
-    Operand GetOperand(std::string_view name);
+    CpuLocation GetCpuLocation(std::string_view name);
 private:
 
     struct StackAddr

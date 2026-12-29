@@ -22,10 +22,10 @@ void Amd64::CPU::BuildStack()
         });
 }
 
-Amd64::Operand Amd64::CPU::GetOperand(std::string_view name)
+Amd64::CpuLocation Amd64::CPU::GetCpuLocation(std::string_view name)
 {
     auto stackIt = stack.find(name);
-    if(stackIt != stack.cend())
+    if(stackIt == stack.cend())
     {
         return Amd64::MemoryDesc{};
     }

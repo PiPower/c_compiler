@@ -1,3 +1,4 @@
+#pragma once
 #include <memory>
 #include "CpuAmd64.hpp"
 #include "../utils/LinearAllocator.hpp"
@@ -36,6 +37,14 @@ enum Opcode : uint16_t
     UNKNOWN
 };
 
+enum OpSize
+{
+    BYTE = 1,
+    WORD = 2,
+    DWORD = 4,
+    QWORD = 8,
+};
+
 enum RegisterId
 {
     // 64-bit
@@ -50,15 +59,18 @@ enum RegisterId
 struct Instruction
 {
     Opcode opcode;
+    OpSize opsize;
     Operand left;
     Operand right;
 };
 
+struct Function;
 struct CodeBlock
 {
     std::string_view name;
     size_t instructionCount;
     Instruction* instArray;
+    Function* parentFn;
 };
 
 struct Function

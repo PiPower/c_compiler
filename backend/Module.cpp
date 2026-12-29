@@ -522,7 +522,7 @@ static Instruction parseStoreAccess(ProcessingState* ps)
 
     Instruction inst{};
     inst.src1 = value;
-    inst.src2 = pointer;
+    inst.dest = pointer;
     inst.opcode = llvm::Opcode::Store;
     inst.trt.memoryAccess = traits;
     return inst;
