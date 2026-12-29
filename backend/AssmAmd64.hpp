@@ -47,11 +47,6 @@ enum RegisterId
     REG_UNKNOWN
 };
 
-struct Operand
-{
-    Register vReg;
-};
-
 struct Instruction
 {
     Opcode opcode;

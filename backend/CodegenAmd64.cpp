@@ -3,14 +3,28 @@
 
 using namespace Amd64;
 
-static void EmitAlloca(
-    const llvm::Instruction* alloca,
+
+static void HandleAlloca( 
+    const llvm::Instruction* instruction,
+    Amd64::CodeBlock* block, 
     Function* func)
 {
-    uint64_t byteSize = (alloca->trt.alloca.type->bitSize + 7) / 8;
-    func->cpu.Alloca(alloca->dest, 
-                alloca->trt.alloca.alignment, 
-                byteSize);
+    MemoryDesc entry = {};
+    entry.byteSize = (instruction->trt.alloca.type->bitSize + 7)/ 8;
+    entry.alignment = instruction->trt.alloca.alignment == 0 ?
+                    instruction->trt.alloca.type->alignment :
+                    instruction->trt.alloca.alignment;
+    entry.type = instruction->trt.alloca.type;
+
+    func->cpu.Alloca(instruction->dest, entry);
+}
+
+static void HandleStore( 
+    const llvm::Instruction* instruction,
+    Amd64::CodeBlock* block, 
+    Function* func)
+{
+
 }
 
 static void EmitInstruction(
@@ -20,10 +34,8 @@ static void EmitInstruction(
 {
     switch (instruction->opcode)
     {
-    case llvm::Opcode::Alloca: 
-        EmitAlloca(instruction, func);
-        break;
-    
+    case llvm::Opcode::Alloca: HandleAlloca(instruction, block, func); break;    
+    case llvm::Opcode::Store: HandleStore(instruction, block, func); break;
     default:
         break;
     }

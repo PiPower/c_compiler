@@ -11,13 +11,6 @@
 namespace llvm
 {
 
-struct Type
-{
-    size_t bitSize;
-    uint32_t alignment;
-    llvm::TypeSpec type;
-};
-
 struct AllocaTraits
 {
     bool inalloca;

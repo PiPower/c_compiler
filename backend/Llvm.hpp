@@ -221,4 +221,11 @@ enum class Opcode : uint16_t
     Freeze
 };
 
+struct Type
+{
+    size_t bitSize;
+    uint32_t alignment;
+    llvm::TypeSpec type;
+};
+
 }
